@@ -71,6 +71,11 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 .zip  → by contents: content.xml = .elpx, contentv3.xml = .elp, any .tex = LaTeX project, else .html page
 ```
 
+### Conversion decisions
+
+- **Empty pages are kept on `.docx` import.** A heading with no text below it produces a page with an empty text iDevice. This is deliberate: some people write only the outline in Word, import it and fill in the content in eXeLearning. Do not clean up those components.
+- **The `.elpx → .docx → .elpx` round trip is a diagnostic, not a use case.** People convert in one direction only. Before prioritising a difference found in a round trip, check that it also shows up in a one-way conversion.
+
 ### Static web pages
 
 The info pages (`info/index.html`, `info/cli.html`, etc.) live in `app/public/info/`. Vite copies `app/public/` to `docs/` during build — **never edit `docs/info/` directly**, those files are overwritten on every build.
