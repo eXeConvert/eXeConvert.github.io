@@ -9,6 +9,9 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+### Cambiado
+- El nombre del autor en el pie lleva a IES Bilateria.
+
 ## [0.9.0] - 2026-11-05
 
 ### Añadido

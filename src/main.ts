@@ -340,7 +340,7 @@ app.innerHTML = `
     <footer class="app-footer">
       <p class="app-footer-meta">
         ${t('footer.version', { version: APP_VERSION })}
-        <a href="https://bilateria.org" target="_blank" rel="noopener noreferrer">Juan José de Haro</a>
+        <a href="https://jjdeharo.github.io/" target="_blank" rel="noopener noreferrer">Juan José de Haro</a>
         ·
         <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">${t('footer.license')}</a>
         ·
