@@ -9,6 +9,20 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+### Corregido
+- Importación de LaTeX, probada con un tema exportado desde LyX:
+  - Entran las imágenes que están en una carpeta por encima del `.tex`
+    (`../images/…`), las que tienen espacios en el nombre, como las escribe
+    LyX, y, dentro de un `.zip` hecho en Windows, las que llevan tildes.
+    También se leen así los archivos de `\input` de otra carpeta.
+  - Los teoremas llevan su nombre («Ejemplo», «Ejercicio») cuando el documento
+    lo da con una macro o con acentos de LaTeX. Antes salía
+    `\protect\examplename`.
+  - Los recuadros con párrafos dentro (`\fcolorbox`, `\fbox`, `framed`…) pasan
+    a ser un bloque destacado de eXeLearning (ADR 0009). Antes se perdían.
+  - Las medidas que se fijan en el texto (`\fboxsep 5pt`, `\parindent=0pt`) ya
+    no aparecen como si fueran contenido.
+
 ### Cambiado
 - El nombre del autor en el pie lleva a IES Bilateria.
 

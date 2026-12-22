@@ -4,6 +4,7 @@ import type * as Ast from '@unified-latex/unified-latex-types';
 import {
   buildProjectFromHtml,
   convertProjectToElpx,
+  HIGHLIGHT_CLASS,
   type DocxImportOptions,
   type DocxImportProgress,
   type ImportToElpxResult,
@@ -57,7 +58,7 @@ const UNPARSED_ARGUMENT_COUNTS: Record<string, number> = {
   frame: 1, frametitle: 1, framesubtitle: 1, column: 1, alert: 1, structure: 1, only: 1, onslide: 1, uncover: 1,
   visible: 1, invisible: 1, alt: 2, usetheme: 1, usecolortheme: 1, usefonttheme: 1, useinnertheme: 1,
   useoutertheme: 1, setbeamertemplate: 2, setbeamercolor: 2, setbeamerfont: 2, institute: 1, subtitle: 1, logo: 1,
-  titlegraphic: 1, AtBeginSection: 1, AtBeginSubsection: 1,
+  titlegraphic: 1, AtBeginSection: 1, AtBeginSubsection: 1, ovalbox: 1, Ovalbox: 1, shadowbox: 1, doublebox: 1,
 };
 
 // Declarations that change the font of the rest of their group: {\bf text}.
@@ -71,11 +72,23 @@ const FONT_DECLARATIONS: Record<string, string | null> = {
 
 // Commands whose last argument is simply text to keep.
 const TRANSPARENT_MACROS = new Set([
-  'textrm', 'textsf', 'textsc', 'textup', 'textmd', 'textnormal', 'text', 'mbox', 'makebox', 'fbox', 'framebox',
-  'hbox', 'textcolor', 'colorbox', 'highlight', 'hl', 'enquote', 'foreignlanguage', 'textlatin', 'MakeUppercase',
+  'textrm', 'textsf', 'textsc', 'textup', 'textmd', 'textnormal', 'text', 'mbox', 'makebox',
+  'hbox', 'textcolor', 'highlight', 'hl', 'enquote', 'foreignlanguage', 'textlatin', 'MakeUppercase',
   'MakeLowercase', 'uppercase', 'lowercase', 'nolinkurl', 'parbox', 'raisebox', 'scalebox', 'resizebox',
   'only', 'onslide', 'uncover', 'visible', 'invisible',
 ]);
+
+// Boxes. Around a word they are plain text; around paragraphs, a highlighted block (ADR 0009).
+const BOX_MACROS = new Set(['fbox', 'framebox', 'colorbox', 'fcolorbox', 'ovalbox', 'Ovalbox', 'shadowbox', 'doublebox']);
+
+// Lengths that may be set in plain TeX, as LyX does: \fboxsep 5pt. The value is not text.
+const LENGTH_REGISTERS = new Set([
+  'fboxsep', 'fboxrule', 'parindent', 'parskip', 'baselineskip', 'lineskip', 'leftskip', 'rightskip', 'hangindent',
+  'tabcolsep', 'arraycolsep', 'arrayrulewidth', 'columnsep', 'columnseprule', 'itemsep', 'parsep', 'topsep',
+  'abovedisplayskip', 'belowdisplayskip', 'floatsep', 'textfloatsep', 'intextsep',
+]);
+const DIMENSION = String.raw`[-+]?\s*(?:\d*[.,]?\d+|\d+[.,])?\s*(?:pt|mm|cm|in|ex|em|bp|pc|dd|cc|sp|\\(?:baselineskip|parskip|parindent|textwidth|linewidth|columnwidth|textheight|(?:small|med|big)skipamount)(?![a-zA-Z]))`;
+const LENGTH_VALUE = new RegExp(`^\\s*=?\\s*${DIMENSION}(?:\\s*plus\\s*${DIMENSION})?(?:\\s*minus\\s*${DIMENSION})?`);
 
 // Commands that print nothing worth keeping in a web page.
 const IGNORED_MACROS = new Set([
@@ -166,6 +179,11 @@ export async function convertLatexToElpx(
   const definitions = extractDefinitions(source);
   const expanded = expandMacros(definitions.source, definitions.macros);
 
+  // LyX names its theorems through a macro: \newtheorem{example}{\protect\examplename}.
+  for (const theorem of definitions.theorems.values()) {
+    theorem.label = expandMacros(theorem.label, definitions.macros);
+  }
+
   const converter = new LatexConverter(expanded, definitions.theorems, resolver);
   const html = await converter.convert();
 
@@ -244,11 +262,11 @@ async function resolveInputs(source: string, resolver: AssetResolver | undefined
     const name = (match[1] || match[2] || '').trim();
     // Only .tex files are read, whatever the document asks for.
     const path = /\.tex$/i.test(name) ? name : `${name}.tex`;
-    const data = await resolver(joinPath(baseDir, path));
+    const data = await resolver(joinPath(baseDir, path, true));
     output += source.slice(last, match.index);
     if (data) {
       const included = stripComments(decodeTex(data));
-      output += `\n${await resolveInputs(included, resolver, dirnameOf(joinPath(baseDir, path)) , depth + 1)}\n`;
+      output += `\n${await resolveInputs(included, resolver, dirnameOf(joinPath(baseDir, path, true)), depth + 1)}\n`;
     } else {
       output += match[0];
     }
@@ -351,7 +369,10 @@ function expandMacros(source: string, macros: Map<string, MacroDefinition>): str
         args.push(reader.argument() ?? '');
       }
       const body = definition.body.replace(/#(\d)/g, (_all, digit: string) => args[Number(digit) - 1] ?? '');
-      output += current.slice(last, match.index) + (/^[a-zA-Z]/.test(current[reader.position] ?? '') && /\\[a-zA-Z]+$/.test(body) ? `${body} ` : body);
+      output += current.slice(last, match.index);
+      // \protect\name must not become \protectBody.
+      if (/^[a-zA-Z]/.test(body) && /\\[a-zA-Z]+$/.test(output.slice(-40))) output += ' ';
+      output += (/^[a-zA-Z]/.test(current[reader.position] ?? '') && /\\[a-zA-Z]+$/.test(body) ? `${body} ` : body);
       last = reader.position;
       pattern.lastIndex = reader.position;
       changed = true;
@@ -506,6 +527,10 @@ class LatexConverter {
 
   /** Renders nodes as block HTML, grouping text into paragraphs. */
   private async flow(nodes: Ast.Node[]): Promise<string> {
+    return this.paragraphs(await this.pieces(nodes));
+  }
+
+  private paragraphs(pieces: Piece[]): string {
     const blocks: string[] = [];
     let inline: Piece[] = [];
     const flush = () => {
@@ -515,7 +540,7 @@ class LatexConverter {
       }
       inline = [];
     };
-    for (const piece of await this.pieces(nodes)) {
+    for (const piece of pieces) {
       if (piece.kind === 'par') {
         flush();
       } else if (piece.kind === 'block') {
@@ -589,6 +614,12 @@ class LatexConverter {
               index += 1;
               break;
             }
+          }
+          if (LENGTH_REGISTERS.has(node.content)) {
+            const value = skipLengthValue(nodes, index + 1);
+            index = value.next - 1;
+            if (value.rest) output.push({ kind: 'text', value: value.rest });
+            break;
           }
           if (!node.args?.length && node.content in UNPARSED_ARGUMENT_COUNTS) {
             const gathered = gatherArguments(nodes, index + 1, UNPARSED_ARGUMENT_COUNTS[node.content]);
@@ -684,7 +715,7 @@ class LatexConverter {
       case 'textcite':
         return [{ kind: 'text', value: `[${printRaw(lastRequiredArg(node)).trim()}]` }];
       case 'includegraphics':
-        return [{ kind: 'html', value: await this.image(printRaw(lastRequiredArg(node)).trim()) }];
+        return [{ kind: 'html', value: await this.image(fileName(printRaw(lastRequiredArg(node)))) }];
       case 'caption':
         return [];
       case 'frame':
@@ -697,6 +728,10 @@ class LatexConverter {
         break;
     }
 
+    if (BOX_MACROS.has(name)) {
+      const pieces = await this.pieces(lastRequiredArg(node));
+      return pieces.some(piece => piece.kind === 'block') ? [{ kind: 'block', value: highlighted(this.paragraphs(pieces)) }] : pieces;
+    }
     if (TRANSPARENT_MACROS.has(name)) {
       return this.pieces(lastRequiredArg(node));
     }
@@ -747,6 +782,9 @@ class LatexConverter {
       case 'quotation':
       case 'verse':
         return [{ kind: 'block', value: `<blockquote>${await this.flow(node.content)}</blockquote>` }];
+      case 'framed':
+      case 'shaded':
+        return [{ kind: 'block', value: highlighted(await this.flow(node.content)) }];
       case 'abstract':
         return [{ kind: 'block', value: `<p><strong>${WORDS[this.language].abstract}</strong></p>\n${await this.flow(node.content)}` }];
       case 'figure':
@@ -887,7 +925,8 @@ class LatexConverter {
     // so its [title] stays at the start of the content.
     const declared = node.args?.find(arg => arg.openMark === '[' && arg.content.length > 0)?.content;
     const { optional, rest } = declared ? { optional: declared, rest: node.content } : takeLeadingOptional(node.content);
-    const heading = `<strong>${escapeHtml(theorem.label)}${number ? ` ${number}` : ''}${optional ? ` (${await this.inline(optional)})` : ''}.</strong> `;
+    const label = await this.inline(parseFragment(theorem.label));
+    const heading = `<strong>${label}${number ? ` ${number}` : ''}${optional ? ` (${await this.inline(optional)})` : ''}.</strong> `;
     const body = await this.flow(rest);
     return body.startsWith('<p>') ? `<p>${heading}${body.slice(3)}` : `<p>${heading}</p>\n${body}`;
   }
@@ -895,7 +934,7 @@ class LatexConverter {
   private async image(path: string): Promise<string> {
     if (this.resolver) {
       for (const directory of this.graphicsPaths) {
-        const base = joinPath(directory, path);
+        const base = joinPath(directory, path, true);
         const candidates = IMAGE_EXTENSIONS.some(extension => base.toLowerCase().endsWith(`.${extension}`))
           ? [base]
           : IMAGE_EXTENSIONS.map(extension => `${base}.${extension}`);
@@ -977,6 +1016,36 @@ class LatexConverter {
     const notes = this.footnotes.splice(0).join('\n');
     return `${notes}\n`;
   }
+}
+
+function highlighted(html: string): string {
+  return html ? `<div class="${HIGHLIGHT_CLASS}">${html}</div>` : '';
+}
+
+/** Parses text that is not part of the document source, so its nodes must not point into it. */
+function parseFragment(text: string): Ast.Node[] {
+  const root = JSON.parse(JSON.stringify(parse(text), (key, value) => key === 'position' ? undefined : value)) as Ast.Root;
+  return root.content;
+}
+
+/** A file name without the quotes LyX puts around one with spaces: \string"my image\string".png. */
+function fileName(raw: string): string {
+  return raw.replace(/\\string\s*(?=")/g, '').replace(/"/g, '').trim();
+}
+
+/** Skips the value given to a length, and returns the text stuck to it, if any. */
+function skipLengthValue(nodes: Ast.Node[], start: number): { next: number; rest: string } {
+  let text = '';
+  const ends: number[] = [];
+  for (const node of nodes.slice(start, start + 24)) {
+    if (node.type !== 'string' && node.type !== 'whitespace' && node.type !== 'macro') break;
+    text += node.type === 'string' ? node.content : node.type === 'macro' ? `\\${node.content}` : ' ';
+    ends.push(text.length);
+  }
+  const length = LENGTH_VALUE.exec(text)?.[0].length ?? 0;
+  if (length === 0) return { next: start, rest: '' };
+  const last = ends.findIndex(end => end >= length);
+  return { next: start + last + 1, rest: text.slice(length, ends[last]) };
 }
 
 function piecesToHtml(pieces: Piece[]): string {

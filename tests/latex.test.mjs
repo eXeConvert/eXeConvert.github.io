@@ -210,3 +210,87 @@ En línea $x^2$ y en bloque $$\int_0^1 f$$ y precio 5\$.
     assert.ok(html.includes('En línea \\(x^2\\) y en bloque \\[\\int_0^1 f\\] y precio 5$.'), html);
   });
 });
+
+// What LyX writes when it exports to LaTeX.
+const LYX = String.raw`\documentclass[spanish]{scrbook}
+\usepackage[spanish]{babel}
+\usepackage{amsthm,graphicx,xcolor}
+\theoremstyle{definition}
+\newtheorem*{example*}{\protect\examplename}
+\newtheorem{defn}{Definici\'on $\star$}
+\providecommand{\examplename}{Ejemplo}
+\begin{document}
+\section{Complejos}
+\begin{example*}
+Representa $2+3i$.
+\end{example*}
+\begin{defn}
+Afijo.
+\end{defn}
+
+\noindent{\fboxsep 5pt\fcolorbox{orange}{white}{\begin{minipage}[t]{1\columnwidth - 2\fboxsep - 2\fboxrule}%
+Unidad imaginaria:
+\[
+i=\sqrt{-1}
+\]
+
+Segundo párrafo.%
+\end{minipage}}}
+
+\begin{framed}
+Con marco.
+\end{framed}
+\parindent=0.5 cm Sangrado. \parskip 0pt plus 1pt Seguido de \fbox{palabra} y \ovalbox{otra}.
+
+\includegraphics[width=8cm]{../images/clasificación}
+\includegraphics[width=8cm]{\string"../images/representación gráfica\string".png}
+\end{document}
+`;
+const OTHER_PNG = Uint8Array.from([...PNG, 5]);
+
+test('what LyX writes keeps its theorem names, its boxes and its images', async () => {
+  await withDir(async dir => {
+    await mkdir(join(dir, 'tema'));
+    await mkdir(join(dir, 'images'));
+    await writeFile(join(dir, 'tema/tema.tex'), LYX);
+    await writeFile(join(dir, 'images/clasificación.png'), PNG);
+    await writeFile(join(dir, 'images/representación gráfica.png'), OTHER_PNG);
+    const { stdout } = await call(['tema/tema.tex', 'tema.elpx', '--json'], dir);
+    assert.deepEqual(JSON.parse(stdout).unrecognized, []);
+    const project = await readProject(join(dir, 'tema.elpx'));
+    const { html } = project;
+    for (const expected of [
+      '<strong>Ejemplo.</strong> Representa \\(2+3i\\)',
+      '<strong>Definición \\(\\star\\) 1.</strong> Afijo.',
+      '<div class="exe-block-info"><p>Unidad imaginaria: \\[i=\\sqrt{-1}\\]</p> <p>Segundo párrafo.</p></div>',
+      '<div class="exe-block-info"><p>Con marco.</p></div>',
+      '<p>Sangrado. Seguido de palabra y otra.</p>',
+    ]) {
+      assert.ok(html.includes(expected), `missing ${expected} in ${html}`);
+    }
+    assert.doesNotMatch(html, /5pt|0pt|cm|examplename|string/);
+    assert.deepEqual(imageFiles(project), [PNG, OTHER_PNG], 'images of a sibling folder, one with spaces');
+  });
+});
+
+test('images in a .zip are found from a subfolder, and with the names Windows writes', async () => {
+  await withDir(async dir => {
+    const zip = zipSync({
+      'tema/tema.tex': enc(LYX),
+      'images/clasificaciXn.png': PNG,
+      'images/representaciXn grXfica.png': OTHER_PNG,
+    }, { level: 0 });
+    // Explorer stores accents in code page 850, without the UTF-8 mark.
+    const replace = (from, to) => {
+      const bytes = Buffer.from(from);
+      for (let at = Buffer.from(zip.buffer).indexOf(bytes); at >= 0; at = Buffer.from(zip.buffer).indexOf(bytes, at + 1)) {
+        zip.set(to, at);
+      }
+    };
+    replace('clasificaciXn', [...Buffer.from('clasificaci'), 0xa2, 0x6e]);
+    replace('representaciXn grXfica', [...Buffer.from('representaci'), 0xa2, ...Buffer.from('n gr'), 0xa0, ...Buffer.from('fica')]);
+    await writeFile(join(dir, 'tema.zip'), zip);
+    await call(['tema.zip', 'tema.elpx'], dir);
+    assert.deepEqual(imageFiles(await readProject(join(dir, 'tema.elpx'))), [PNG, OTHER_PNG]);
+  });
+});

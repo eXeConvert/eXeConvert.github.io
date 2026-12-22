@@ -478,6 +478,9 @@ function appendParagraphHtml(existing: string, paragraphHtml: string): string {
   return existing ? `${existing}\n${paragraphHtml}` : paragraphHtml;
 }
 
+/** The block eXeLearning's editor offers to highlight text: every style gives it a look (ADR 0009). */
+export const HIGHLIGHT_CLASS = 'exe-block-info';
+
 function sanitizeImportedHtml(html: string): string {
   const document = new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, 'text/html');
   return Array.from(document.body.childNodes)
@@ -502,6 +505,9 @@ function normalizeImportedNode(node: Node): string {
 
   switch (tag) {
     case 'div':
+      return node.className === HIGHLIGHT_CLASS && normalizedChildren
+        ? `<div class="${HIGHLIGHT_CLASS}">${normalizedChildren}</div>`
+        : normalizedChildren;
     case 'span':
       return normalizedChildren;
     case 'b':

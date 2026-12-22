@@ -67,7 +67,14 @@ export function findMainEntry(names: string[], pattern: RegExp, preferred: RegEx
 }
 
 export function zipEntryResolver(entries: Record<string, Uint8Array>, mainPath: string): AssetResolver {
-  return async path => entries[joinPath(dirnameOf(mainPath), path)] ?? null;
+  return async path => {
+    const wanted = joinPath(dirnameOf(mainPath), path);
+    if (entries[wanted]) return entries[wanted];
+    // Windows zips accented names in its old code page, and macOS splits their
+    // accents, so such a name is matched by the rest of its letters.
+    const alike = Object.keys(entries).filter(name => plainName(name) === plainName(wanted));
+    return alike.length === 1 ? entries[alike[0]] : null;
+  };
 }
 
 /** Reads an image through the resolver as a data: URL. Anything that is not an image is refused. */
@@ -95,18 +102,27 @@ export function dirnameOf(path: string): string {
   return path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '';
 }
 
-export function joinPath(base: string, relative: string): string {
+/** Joins two paths. The steps above the starting folder are dropped, or kept when it is not the top one. */
+export function joinPath(base: string, relative: string, keepParents = false): string {
   const parts: string[] = [];
   const combined = relative.startsWith('/') ? relative.slice(1) : `${base}${relative}`;
   for (const part of combined.replaceAll('\\', '/').split('/')) {
     if (!part || part === '.') continue;
     if (part === '..') {
-      parts.pop();
+      if (keepParents && (parts.length === 0 || parts[parts.length - 1] === '..')) {
+        parts.push(part);
+      } else {
+        parts.pop();
+      }
       continue;
     }
     parts.push(part);
   }
   return parts.join('/');
+}
+
+function plainName(name: string): string {
+  return name.normalize('NFC').replace(/[^\x20-\x7e]/g, '?');
 }
 
 function isIgnoredZipEntry(name: string): boolean {
