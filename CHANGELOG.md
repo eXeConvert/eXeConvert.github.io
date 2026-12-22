@@ -9,6 +9,11 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+### Añadido
+- Importación de documentos de LyX: `.lyx`, o un `.zip` con el `.lyx` y sus
+  imágenes, a `.elpx`, en la web y en la versión de terminal. Ya no hace falta
+  exportarlos antes a LaTeX (ADR 0010).
+
 ### Corregido
 - Importación de LaTeX, probada con un tema exportado desde LyX:
   - Entran las imágenes que están en una carpeta por encima del `.tex`

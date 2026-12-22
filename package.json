@@ -51,6 +51,7 @@
     "test:markdown": "node --import tsx --test tests/markdown-math.test.mjs",
     "test:html": "node --test tests/html.test.mjs",
     "test:latex": "node --test tests/latex.test.mjs",
+    "test:lyx": "node --test tests/lyx.test.mjs",
     "test:pdf": "node --import tsx --test tests/pdf-import.test.mjs",
     "sync:pdf": "node scripts/sync-pdf-import.mjs",
     "test:pdf-cli": "node --test tests/pdf-cli.test.mjs"

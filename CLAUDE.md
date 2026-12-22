@@ -52,6 +52,7 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 | `markdown-import.ts` | Import `.md`/`.txt` → `.elpx`. |
 | `html-import.ts` | Import `.html`/`.htm`/`.zip` (web page + images, or a whole site such as a Google Takeout export, ADR 0003) → `.elpx`. |
 | `latex-import.ts` | Import `.tex`/`.zip` (LaTeX project) → `.elpx` via the unified-latex AST; formulas are copied verbatim from the source. Lazy-loaded in the web app. |
+| `lyx-import.ts` | Turns a `.lyx` document into the LaTeX that `latex-import.ts` reads (ADR 0010). |
 | `import-files.ts` | Shared by importers: `.zip` detection by contents, relative paths, image embedding. |
 | `pdf-import.ts` | Web only: opens EdiMarkdown's PDF dialog (copied verbatim into `app/public/pdf/` by `npm run sync:pdf`, never edited by hand). Excluded from the CLI build (ADR 0007). |
 | `pdf-markdown.ts` | Shared by web and CLI: the converter's Markdown → `.elpx`, notes at the end of their section. The CLI runs the same converter in Node in `cli/pdf-node.ts` (ADR 0008). |
@@ -67,8 +68,9 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 .md   → .elpx
 .html → .elpx
 .tex  → .elpx
+.lyx  → .elpx                    (ADR 0010)
 .pdf  → .elpx                    (ADR 0007, 0008)
-.zip  → by contents: content.xml = .elpx, contentv3.xml = .elp, any .tex = LaTeX project, else .html page
+.zip  → by contents: content.xml = .elpx, contentv3.xml = .elp, any .tex = LaTeX project, any .lyx = LyX project, else .html page
 ```
 
 ### Conversion decisions

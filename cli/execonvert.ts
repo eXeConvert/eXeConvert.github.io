@@ -36,7 +36,7 @@ type InspectPage = {
 
 type StructureValue = 'page' | 'subpage' | 'idevice' | 'resource-title';
 
-type FileFormat = 'elp' | 'elpx' | 'docx' | 'markdown' | 'pdf' | 'html' | 'latex';
+type FileFormat = 'elp' | 'elpx' | 'docx' | 'markdown' | 'pdf' | 'html' | 'latex' | 'lyx';
 
 type StructureOptions = {
   h1: StructureValue;
@@ -101,14 +101,16 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.markdown': '.md, .txt',
     'help.input.html': '.html, .htm',
     'help.input.latex': '.tex',
+    'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
-    'help.input.zip': '.zip (proyecto de eXeLearning, o página web o documento LaTeX con sus imágenes)',
+    'help.input.zip': '.zip (proyecto de eXeLearning, o página web o documento LaTeX o LyX con sus imágenes)',
     'help.output.elp': 'desde .elp: .elpx, .md, .docx, .pdf',
     'help.output.elpx': 'desde .elpx: .md, .docx, .pdf',
     'help.output.docx': 'desde .docx: .elpx',
     'help.output.markdown': 'desde .md/.txt: .elpx',
     'help.output.html': 'desde .html/.htm: .elpx',
     'help.output.latex': 'desde .tex: .elpx',
+    'help.output.lyx': 'desde .lyx: .elpx',
     'help.output.pdf': 'desde .pdf: .elpx',
     'help.output.zip': 'desde .zip: lo que admita su contenido',
     'help.option.to': 'Formato de salida para conversión múltiple (elpx, docx, md, pdf). Los archivos no compatibles se ignoran.',
@@ -139,7 +141,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.h3RequiresH2': '--h3 subpage requiere --h2 subpage.',
     'error.h4RequiresH3': '--h4 subpage requiere --h3 subpage.',
     'error.unsupportedExtension': 'Extensión de archivo no compatible: {extension}.',
-    'error.unrecognizedZip': 'El .zip no contiene un proyecto de eXeLearning, una página .html ni un documento .tex: {file}',
+    'error.unrecognizedZip': 'El .zip no contiene un proyecto de eXeLearning, una página .html ni un documento .tex o .lyx: {file}',
     'warn.latexUnrecognized': 'Aviso: comandos de LaTeX sin conversión en {file} (se ha conservado su texto): {list}',
     'error.unknownPageRef': 'Referencia de página desconocida: {ref}',
     'error.unsupportedConversion': 'Conversión no compatible: {input} -> {output}',
@@ -176,14 +178,16 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.markdown': '.md, .txt',
     'help.input.html': '.html, .htm',
     'help.input.latex': '.tex',
+    'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
-    'help.input.zip': '.zip (projecte d’eXeLearning, o pàgina web o document LaTeX amb les seves imatges)',
+    'help.input.zip': '.zip (projecte d’eXeLearning, o pàgina web o document LaTeX o LyX amb les seves imatges)',
     'help.output.elp': 'des de .elp: .elpx, .md, .docx, .pdf',
     'help.output.elpx': 'des de .elpx: .md, .docx, .pdf',
     'help.output.docx': 'des de .docx: .elpx',
     'help.output.markdown': 'des de .md/.txt: .elpx',
     'help.output.html': 'des de .html/.htm: .elpx',
     'help.output.latex': 'des de .tex: .elpx',
+    'help.output.lyx': 'des de .lyx: .elpx',
     'help.output.pdf': 'des de .pdf: .elpx',
     'help.output.zip': 'des de .zip: el que admeti el seu contingut',
     'help.option.to': 'Format de sortida per a conversió múltiple (elpx, docx, md, pdf). Els fitxers no compatibles s’ignoren.',
@@ -214,7 +218,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.h3RequiresH2': '--h3 subpage requereix --h2 subpage.',
     'error.h4RequiresH3': '--h4 subpage requereix --h3 subpage.',
     'error.unsupportedExtension': 'Extensió de fitxer no compatible: {extension}.',
-    'error.unrecognizedZip': 'El .zip no conté cap projecte d’eXeLearning, cap pàgina .html ni cap document .tex: {file}',
+    'error.unrecognizedZip': 'El .zip no conté cap projecte d’eXeLearning, cap pàgina .html ni cap document .tex o .lyx: {file}',
     'warn.latexUnrecognized': 'Avís: ordres de LaTeX sense conversió a {file} (se n’ha conservat el text): {list}',
     'error.unknownPageRef': 'Referència de pàgina desconeguda: {ref}',
     'error.unsupportedConversion': 'Conversió no compatible: {input} -> {output}',
@@ -251,14 +255,16 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.markdown': '.md, .txt',
     'help.input.html': '.html, .htm',
     'help.input.latex': '.tex',
+    'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
-    'help.input.zip': '.zip (eXeLearning project, or web page or LaTeX document with its images)',
+    'help.input.zip': '.zip (eXeLearning project, or web page or LaTeX or LyX document with its images)',
     'help.output.elp': 'from .elp: .elpx, .md, .docx, .pdf',
     'help.output.elpx': 'from .elpx: .md, .docx, .pdf',
     'help.output.docx': 'from .docx: .elpx',
     'help.output.markdown': 'from .md/.txt: .elpx',
     'help.output.html': 'from .html/.htm: .elpx',
     'help.output.latex': 'from .tex: .elpx',
+    'help.output.lyx': 'from .lyx: .elpx',
     'help.output.pdf': 'from .pdf: .elpx',
     'help.output.zip': 'from .zip: whatever its contents allow',
     'help.option.to': 'Output format for batch conversion (elpx, docx, md, pdf). Incompatible files are skipped.',
@@ -289,7 +295,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.h3RequiresH2': '--h3 subpage requires --h2 subpage.',
     'error.h4RequiresH3': '--h4 subpage requires --h3 subpage.',
     'error.unsupportedExtension': 'Unsupported file extension: {extension}.',
-    'error.unrecognizedZip': 'The .zip holds no eXeLearning project, .html page or .tex document: {file}',
+    'error.unrecognizedZip': 'The .zip holds no eXeLearning project, .html page, or .tex or .lyx document: {file}',
     'warn.latexUnrecognized': 'Warning: LaTeX commands with no conversion in {file} (their text was kept): {list}',
     'error.unknownPageRef': 'Unknown page ref: {ref}',
     'error.unsupportedConversion': 'Unsupported conversion: {input} -> {output}',
@@ -389,6 +395,7 @@ ${t('help.inputs')}:
   ${t('help.input.markdown')}
   ${t('help.input.html')}
   ${t('help.input.latex')}
+  ${t('help.input.lyx')}
   ${t('help.input.pdf')}
   ${t('help.input.zip')}
 
@@ -399,6 +406,7 @@ ${t('help.outputs')}:
   ${t('help.output.markdown')}
   ${t('help.output.html')}
   ${t('help.output.latex')}
+  ${t('help.output.lyx')}
   ${t('help.output.pdf')}
   ${t('help.output.zip')}
 
@@ -430,6 +438,7 @@ ${t('help.examples')}:
   execonvert project.elpx project.pdf --pages 1,2.1
   execonvert page.html page.elpx --h1 resource-title --h2 subpage
   execonvert notes.tex notes.elpx
+  execonvert notes.lyx notes.elpx
   execonvert overleaf-project.zip notes.elpx
   execonvert report.pdf report.elpx --pages 1-10 --ocr
   execonvert *.elpx --to docx
@@ -678,6 +687,8 @@ function detectFormat(filePath: string, t: CliTranslator['t']): FileFormat | 'zi
       return 'html';
     case '.tex':
       return 'latex';
+    case '.lyx':
+      return 'lyx';
     case '.elp':
       return 'elp';
     case '.elpx':
@@ -753,6 +764,8 @@ function buildMime(format: FileFormat): string {
       return 'text/markdown;charset=utf-8';
     case 'html':
       return 'text/html;charset=utf-8';
+    case 'lyx':
+      return 'application/x-lyx';
     case 'latex':
       return 'text/x-tex;charset=utf-8';
     case 'pdf':
@@ -1068,7 +1081,7 @@ async function runConvert(args: ParsedArgs): Promise<void> {
     return;
   }
 
-  if (inputFormat === 'latex' && outputFormat === 'elpx') {
+  if ((inputFormat === 'latex' || inputFormat === 'lyx') && outputFormat === 'elpx') {
     const result = await convertLatexToElpx(
       inputFile,
       {
@@ -1245,7 +1258,7 @@ function isSupportedConversion(inputFormat: FileFormat, outputFormat: FileFormat
   const exports: FileFormat[] = ['docx', 'markdown', 'pdf'];
   if (inputFormat === 'elpx') return exports.includes(outputFormat);
   if (inputFormat === 'elp') return outputFormat === 'elpx' || exports.includes(outputFormat);
-  if (inputFormat === 'docx' || inputFormat === 'markdown' || inputFormat === 'html' || inputFormat === 'latex' || inputFormat === 'pdf') return outputFormat === 'elpx';
+  if (inputFormat === 'docx' || inputFormat === 'markdown' || inputFormat === 'html' || inputFormat === 'latex' || inputFormat === 'lyx' || inputFormat === 'pdf') return outputFormat === 'elpx';
   return false;
 }
 

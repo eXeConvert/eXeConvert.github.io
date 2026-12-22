@@ -1,20 +1,21 @@
 # eXeConvert
 
-Conversor estático en navegador para transformar proyectos de eXeLearning y convertir entre `.elp`, `.elpx`, `.docx`, `.md` y `.pdf`, e importar `.html`, `.tex` y `.pdf`, sin salir del navegador.
+Conversor estático en navegador para transformar proyectos de eXeLearning y convertir entre `.elp`, `.elpx`, `.docx`, `.md` y `.pdf`, e importar `.html`, `.tex`, `.lyx` y `.pdf`, sin salir del navegador.
 
 ## Qué hace ahora
 
-- Lee directamente en el navegador archivos `.elp`, `.elpx`, `.docx`, `.md`, `.html`, `.tex`, `.pdf` y `.zip` (página web o proyecto LaTeX con sus imágenes).
+- Lee directamente en el navegador archivos `.elp`, `.elpx`, `.docx`, `.md`, `.html`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, o proyecto LaTeX o LyX con sus imágenes).
 - Convierte proyectos legacy `.elp` a `.elpx` usando el pipeline de importación/exportación de eXeLearning.
 - Analiza `content.xml` de proyectos `.elpx` modernos y permite seleccionar páginas antes de exportar.
 - Reconstruye una versión HTML estable del contenido para previsualización y exportación.
 - Exporta `.elpx` a `.docx`, `.md` o `.pdf`.
 - En CLI y paquetes nativos, la exportación `.pdf` usa Puppeteer con navegador embebido y MathJax en SVG para mantener fórmulas vectoriales.
-- Importa `.docx`, `.md`, `.html`, `.tex` y `.pdf` a `.elpx`.
+- Importa `.docx`, `.md`, `.html`, `.tex`, `.lyx` y `.pdf` a `.elpx`.
 - Al importar un PDF en la web se abre el conversor de [EdiMarkdown](https://edimarkdown.github.io/): se eligen las páginas, se quitan los encabezados y pies repetidos, se conservan las imágenes y, si hay páginas escaneadas, se puede aplicar OCR; una vista previa enseña el resultado antes de crear el proyecto. Se recupera el contenido (texto, títulos, listas, tablas con líneas, imágenes y notas al pie), no el diseño. Las notas quedan al final de la sección que las cita. El conversor (unos 34 MB) solo se descarga al abrir un PDF ([ADR 0007](adr/0007-importar-pdf-con-el-conversor-de-edimarkdown.md)). La versión de terminal usa el mismo conversor, con las opciones como parámetros: `--pages 1-3,5`, `--keep-headers`, `--no-images`, `--ocr` y `--ocr-lang spa|cat|eng|glg|eus`; los datos del idioma del OCR se descargan la primera vez ([ADR 0008](adr/0008-importar-pdf-tambien-en-la-version-de-terminal.md)).
 - Al importar HTML, desenvuelve los contenedores de la página (`div`, `section`, `main`…), descarta menús y scripts, y recoge las imágenes locales: las que están junto al `.html` en la CLI, o las que van dentro del `.zip`. La página que reúne el contenido anterior al primer encabezado toma el título de la página web. Los enlaces que no llevan a una dirección completa (otras páginas del sitio, anclas) se quitan y queda su texto. Recupera en LaTeX las fórmulas ya mostradas con MathJax 2 o 3, KaTeX o MathML.
-- Al importar LaTeX, las fórmulas pasan tal cual, porque eXeLearning las muestra con MathJax: `$...$`, `\[...\]` y los entornos `equation`, `align`, `gather`… se conservan editables. Se convierten secciones y capítulos en páginas e iDevices, listas, tablas, figuras con pie, teoremas declarados con `\newtheorem`, notas al pie, referencias cruzadas con su numeración, enlaces, código literal, acentos al estilo `\'a` y diapositivas de Beamer. Las macros propias (`\newcommand`, `\def`, `\DeclareMathOperator`) se expanden, y se leen los archivos de `\input`/`\include` y las imágenes de `\includegraphics`: desde la carpeta del `.tex` en la CLI, o desde un `.zip` con el proyecto completo (como el que descarga Overleaf). Lo que no tiene conversión conserva su texto y se avisa. Los documentos de LyX se importan por esta vía: en LyX, Archivo → Exportar → LaTeX, y después el `.tex` (o un `.zip` con el `.tex` y sus imágenes). Los recuadros pasan a bloque destacado de eXeLearning ([ADR 0009](adr/0009-recuadros-de-latex-como-bloque-destacado.md)).
-- Un `.zip` se identifica por su contenido: proyecto `.elpx`, proyecto `.elp`, proyecto LaTeX o página web.
+- Al importar LaTeX, las fórmulas pasan tal cual, porque eXeLearning las muestra con MathJax: `$...$`, `\[...\]` y los entornos `equation`, `align`, `gather`… se conservan editables. Se convierten secciones y capítulos en páginas e iDevices, listas, tablas, figuras con pie, teoremas declarados con `\newtheorem`, notas al pie, referencias cruzadas con su numeración, enlaces, código literal, acentos al estilo `\'a` y diapositivas de Beamer. Las macros propias (`\newcommand`, `\def`, `\DeclareMathOperator`) se expanden, y se leen los archivos de `\input`/`\include` y las imágenes de `\includegraphics`: desde la carpeta del `.tex` en la CLI, o desde un `.zip` con el proyecto completo (como el que descarga Overleaf). Lo que no tiene conversión conserva su texto y se avisa. Los recuadros pasan a bloque destacado de eXeLearning ([ADR 0009](adr/0009-recuadros-de-latex-como-bloque-destacado.md)).
+- Al importar LyX se lee el propio `.lyx`, sin tener LyX instalado ni exportar antes, con el mismo resultado que un `.tex` ([ADR 0010](adr/0010-leer-lyx-pasandolo-a-latex.md)): fórmulas, listas, tablas, figuras, teoremas con su nombre, recuadros, notas al pie y referencias cruzadas. Las notas de LyX y las ramas desactivadas no se importan. Las imágenes y los documentos hijos se leen desde la carpeta del `.lyx` en la CLI, o desde un `.zip` con el `.lyx` y sus carpetas, como el que hace LyX en Windows con Archivo → Exportar → Archivo LyX (zip). En Linux y en Mac esa opción crea un `.tar.gz`, que hay que descomprimir y volver a comprimir en `.zip`.
+- Un `.zip` se identifica por su contenido: proyecto `.elpx`, proyecto `.elp`, proyecto LaTeX o LyX, o página web.
 - Un `.zip` con varias páginas enlazadas entre sí, como el que exporta Google Takeout de un Google Sites, se importa como un sitio entero: una página de eXeLearning por cada una, con el orden y la jerarquía del menú y los enlaces entre ellas ([ADR 0003](adr/0003-importar-un-sitio-entero.md)).
 - En todas las importaciones, las imágenes pasan a ser archivos de `content/resources`, como los guarda eXeLearning, y las JPEG, PNG y WebP de más de 1920 px de lado se reducen a esa medida ([ADR 0002](adr/0002-imagenes-importadas-como-recursos.md)).
 
@@ -83,6 +84,7 @@ npm run cli -- legacy.elp legacy.pdf
 npm run cli -- proyecto.elpx resumen.md --pages 1,2.1
 npm run cli -- pagina.html pagina.elpx --h1 resource-title --h2 subpage
 npm run cli -- apuntes.tex apuntes.elpx
+npm run cli -- apuntes.lyx apuntes.elpx
 npm run cli -- proyecto-overleaf.zip apuntes.elpx
 npm run cli -- informe.pdf informe.elpx --pages 1-10 --ocr
 npm run cli -- inspect proyecto.elpx --json
@@ -94,7 +96,7 @@ Opciones principales:
 - `--json`: salida pensada para scripts.
 - `--pages 1,2.1`: exporta solo esas páginas de un `.elpx`.
 - `--page-id <id>` / `--page-ids a,b,c`: selección por IDs internos.
-- `--h1`, `--h2`, `--h3`, `--h4`: controlan cómo se interpreta la estructura al importar `.docx`, `.md`, `.html`, `.tex` o `.pdf` a `.elpx`.
+- `--h1`, `--h2`, `--h3`, `--h4`: controlan cómo se interpreta la estructura al importar `.docx`, `.md`, `.html`, `.tex`, `.lyx` o `.pdf` a `.elpx`.
 - `--pages 1-3,5` (en un `.pdf`), `--keep-headers`, `--no-images`, `--ocr`, `--ocr-lang <código>`: opciones de la importación de PDF.
 
 Valores admitidos para la estructura de importación:
@@ -108,7 +110,8 @@ Estado actual de la CLI:
 - soportado: `.docx -> .elpx`
 - soportado: `.html/.htm -> .elpx`
 - soportado: `.tex -> .elpx`
-- soportado: `.zip -> .elpx` (página web o proyecto LaTeX) y `.zip` de eXeLearning como `.elpx`
+- soportado: `.lyx -> .elpx`
+- soportado: `.zip -> .elpx` (página web, o proyecto LaTeX o LyX) y `.zip` de eXeLearning como `.elpx`
 - soportado: `.elpx -> .md`
 - soportado: `.elpx -> .docx`
 - soportado: `.elpx -> .pdf`
@@ -286,6 +289,7 @@ La idea es siempre la misma:
 - `src/markdown-import.ts` y `src/elpx-markdown.ts`: conversiones entre `.md` y `.elpx`.
 - `src/html-import.ts`: importación de `.html` (o `.zip` con una página web) a `.elpx`.
 - `src/latex-import.ts`: importación de `.tex` (o `.zip` con un proyecto LaTeX) a `.elpx`, sobre el parser de unified-latex.
+- `src/lyx-import.ts`: pasa un `.lyx` al LaTeX que lee `latex-import.ts`.
 - `src/import-files.ts`: lectura de `.zip`, rutas relativas e imágenes, común a los importadores.
 - `src/import-images.ts`: paso común que lleva las imágenes importadas a `content/resources` y reduce las grandes, con los códecs de jSquash.
 - `src/main.ts`: interfaz web estática.

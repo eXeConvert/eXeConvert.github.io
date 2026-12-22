@@ -39,6 +39,7 @@ jobs:
       - run: npm run test:markdown
       - run: npm run test:html
       - run: npm run test:latex
+      - run: npm run test:lyx
       - run: npm run test:pdf
   conversions:
     runs-on: ubuntu-latest

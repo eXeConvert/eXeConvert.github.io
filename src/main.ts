@@ -49,7 +49,7 @@ interface PendingSaveTarget {
   filename: string;
 }
 
-type InputKind = 'docx' | 'markdown' | 'html' | 'latex' | 'pdf' | 'elpx' | 'elp';
+type InputKind = 'docx' | 'markdown' | 'html' | 'latex' | 'lyx' | 'pdf' | 'elpx' | 'elp';
 type ConversionKind = 'docx' | 'markdown' | 'elpx' | 'pdf';
 type OutputKind = ConversionKind;
 type MarkdownPreviewMode = 'formatted' | 'source';
@@ -150,7 +150,7 @@ app.innerHTML = `
       <h2>${t('panel.conversion')}</h2>
       <form id="conversion-form" class="form">
         <div id="drop-field" class="dropzone" tabindex="0" role="button" aria-describedby="drop-help">
-          <input id="file-input" type="file" accept=".elp,.elpx,.zip,.docx,.md,.markdown,.mdown,.txt,.html,.htm,.tex,.pdf" hidden />
+          <input id="file-input" type="file" accept=".elp,.elpx,.zip,.docx,.md,.markdown,.mdown,.txt,.html,.htm,.tex,.lyx,.pdf" hidden />
           <p class="dropzone-title">${t('drop.title')}</p>
           <p id="drop-help" class="drop-help">
             ${t('drop.help')}
@@ -449,9 +449,9 @@ let pdfResult: PdfImportResult | null = null;
 
 class PdfCancelledError extends Error {}
 
-const IMPORT_KINDS: ReadonlySet<InputKind> = new Set(['docx', 'markdown', 'html', 'latex', 'pdf']);
+const IMPORT_KINDS: ReadonlySet<InputKind> = new Set(['docx', 'markdown', 'html', 'latex', 'lyx', 'pdf']);
 
-function isImportKind(kind: InputKind | null): kind is 'docx' | 'markdown' | 'html' | 'latex' | 'pdf' {
+function isImportKind(kind: InputKind | null): kind is 'docx' | 'markdown' | 'html' | 'latex' | 'lyx' | 'pdf' {
   return kind !== null && IMPORT_KINDS.has(kind);
 }
 let cachedElpxHtml: CachedElpxHtml | null = null;
@@ -726,9 +726,11 @@ form.addEventListener('submit', async event => {
               ? t('source.htmlImport')
               : selectedKind === 'latex'
                 ? t('source.latexImport')
-                : selectedKind === 'pdf'
-                  ? t('source.pdfImport')
-                  : t('source.elpImport');
+                : selectedKind === 'lyx'
+                  ? t('source.lyxImport')
+                  : selectedKind === 'pdf'
+                    ? t('source.pdfImport')
+                    : t('source.elpImport');
       setStatus(
         savedWithDialog
           ? t('done.import.withDialog', {
@@ -870,6 +872,10 @@ function detectInputKind(filename: string): InputKind | null {
     return 'latex';
   }
 
+  if (lowerName.endsWith('.lyx')) {
+    return 'lyx';
+  }
+
   if (lowerName.endsWith('.pdf')) {
     return 'pdf';
   }
@@ -956,6 +962,12 @@ function syncDetectedMessage(): void {
   if (selectedKind === 'latex') {
     detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.latexToElpxDone' : 'detected.latexToElpx');
     setStatus(t('status.latexDetected'));
+    return;
+  }
+
+  if (selectedKind === 'lyx') {
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.lyxToElpxDone' : 'detected.lyxToElpx');
+    setStatus(t('status.lyxDetected'));
     return;
   }
 
@@ -1240,6 +1252,7 @@ function syncActionButtons(): void {
         selectedKind === 'markdown' ||
         selectedKind === 'html' ||
         selectedKind === 'latex' ||
+        selectedKind === 'lyx' ||
         selectedKind === 'pdf'),
   );
   const shouldShowFinalSaveButton = Boolean(hasFile && (hasCurrentPreparedConversion || requiresPreviewBeforeSave));
@@ -1532,8 +1545,8 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       importResult = await convertDocxToElpx(file, getHeadingOptions(), onImportProgress);
     } else if (kind === 'html') {
       importResult = await convertHtmlToElpxProject(file, getHeadingOptions(), onImportProgress);
-    } else if (kind === 'latex') {
-      // The LaTeX parser is only downloaded when a .tex document is imported.
+    } else if (kind === 'latex' || kind === 'lyx') {
+      // The LaTeX parser is only downloaded when a .tex or .lyx document is imported.
       const { convertLatexToElpx } = await import('./latex-import');
       importResult = await convertLatexToElpx(file, getHeadingOptions(), onImportProgress);
       if (importResult.unrecognized.length > 0) {

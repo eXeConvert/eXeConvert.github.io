@@ -20,6 +20,7 @@ import {
   zipEntryResolver,
   type AssetResolver,
 } from './import-files.js';
+import { decodeLyx, lyxToLatex } from './lyx-import.js';
 
 export interface LatexImportResult extends ImportToElpxResult {
   /** LaTeX commands and environments that had no conversion; their text was kept. */
@@ -49,7 +50,7 @@ const MATH_ENVIRONMENTS: Record<string, string | null> = {
 
 const INLINE_WRAPPERS: Record<string, string> = {
   textbf: 'strong', textit: 'em', emph: 'em', textsl: 'em', underline: 'u', uline: 'u',
-  texttt: 'code', textsuperscript: 'sup', textsubscript: 'sub', alert: 'strong', structure: 'strong',
+  sout: 'strike', texttt: 'code', textsuperscript: 'sup', textsubscript: 'sub', alert: 'strong', structure: 'strong',
 };
 
 // Commands the parser does not know the arguments of, mostly from beamer. Their
@@ -158,17 +159,21 @@ export async function convertLatexToElpx(
 
   if (isZip(data)) {
     const entries = unzipDocumentEntries(data);
-    const texFiles = Object.keys(entries).filter(name => /\.tex$/i.test(name));
+    const names = Object.keys(entries);
+    const texFiles = names.filter(name => /\.tex$/i.test(name));
     // The main file is the one that starts a document; the rest are \input pieces.
     const standalone = texFiles.filter(name => /\\documentclass|\\begin\s*\{document\}/.test(decodeTex(entries[name])));
-    const found = findMainEntry(standalone.length > 0 ? standalone : texFiles, /\.tex$/i, /(^|\/)main\.tex$/i);
+    // Next to a LyX document, a .tex without \documentclass is one of its parts.
+    const found = findMainEntry(standalone, /\.tex$/i, /(^|\/)main\.tex$/i)
+      ?? findMainEntry(mainLyxFiles(entries), /\.lyx$/i, /(^|\/)main\.lyx$/i)
+      ?? findMainEntry(texFiles, /\.tex$/i, /(^|\/)main\.tex$/i);
     if (!found) {
-      throw new Error('No se ha encontrado ningún archivo .tex dentro del .zip.');
+      throw new Error('No se ha encontrado ningún archivo .tex ni .lyx dentro del .zip.');
     }
-    source = decodeTex(entries[found]);
+    source = /\.lyx$/i.test(found) ? lyxToLatex(decodeLyx(entries[found])) : decodeTex(entries[found]);
     resolver = zipEntryResolver(entries, found);
   } else {
-    source = decodeTex(data);
+    source = /\.lyx$/i.test(file.name) ? lyxToLatex(decodeLyx(data)) : decodeTex(data);
   }
   if (!source.trim()) {
     throw new Error('El documento LaTeX está vacío.');
@@ -193,6 +198,15 @@ export async function convertLatexToElpx(
   }
   const result = await convertProjectToElpx(project, file.name, undefined, onProgress, { renderLatex: true });
   return { ...result, unrecognized: converter.unrecognized() };
+}
+
+/** The LyX documents that no other one includes: the rest are its chapters. */
+function mainLyxFiles(entries: Record<string, Uint8Array>): string[] {
+  const names = Object.keys(entries).filter(name => /\.lyx$/i.test(name));
+  const included = new Set(names.flatMap(name =>
+    [...decodeLyx(entries[name]).matchAll(/^filename "([^"]+\.lyx)"$/gm)].map(match => joinPath(dirnameOf(name), match[1]))));
+  const main = names.filter(name => !included.has(name));
+  return main.length > 0 ? main : names;
 }
 
 // LaTeX sources predate UTF-8 everywhere; inputenc with latin1 is still common.
@@ -260,12 +274,12 @@ async function resolveInputs(source: string, resolver: AssetResolver | undefined
   let last = 0;
   for (const match of source.matchAll(pattern)) {
     const name = (match[1] || match[2] || '').trim();
-    // Only .tex files are read, whatever the document asks for.
-    const path = /\.tex$/i.test(name) ? name : `${name}.tex`;
+    // Only .tex and .lyx files are read, whatever the document asks for.
+    const path = /\.(?:tex|lyx)$/i.test(name) ? name : `${name}.tex`;
     const data = await resolver(joinPath(baseDir, path, true));
     output += source.slice(last, match.index);
     if (data) {
-      const included = stripComments(decodeTex(data));
+      const included = stripComments(/\.lyx$/i.test(path) ? lyxToLatex(decodeLyx(data), true) : decodeTex(data));
       output += `\n${await resolveInputs(included, resolver, dirnameOf(joinPath(baseDir, path, true)), depth + 1)}\n`;
     } else {
       output += match[0];
@@ -514,11 +528,11 @@ class LatexConverter {
   }
 
   async convert(): Promise<string> {
-    const titleMacro = findMacro(this.root.content, 'title');
+    const document = findEnvironment(this.root.content, 'document');
+    const titleMacro = findMacro(this.root.content, 'title') ?? findMacro(document?.content ?? [], 'title');
     if (titleMacro) {
       this.title = normalizeText(htmlToText(await this.inline(lastRequiredArg(titleMacro))));
     }
-    const document = findEnvironment(this.root.content, 'document');
     const body = await this.flow(document ? document.content : this.root.content);
     const html = body + this.flushFootnotes();
     // References may point forward, so they are resolved once every label is known.
@@ -648,7 +662,8 @@ class LatexConverter {
       const inner = await this.inline(rest);
       return [{ kind: 'html', value: tag ? `<${tag}>${inner}</${tag}>` : inner }];
     }
-    return this.pieces(node.content);
+    // An empty group keeps apart what TeX would join: -{}- is two hyphens, not a dash.
+    return node.content.length > 0 ? this.pieces(node.content) : [{ kind: 'html', value: '' }];
   }
 
   private async macro(node: Ast.Macro): Promise<Piece[]> {
@@ -687,11 +702,11 @@ class LatexConverter {
         return [{ kind: 'text', value: new Date().toLocaleDateString(this.language) }];
       case 'href': {
         const [url, text] = requiredArgs(node);
-        const target = printRaw(url ?? []).trim();
+        const target = plainUrl(url ?? []);
         return [{ kind: 'html', value: `<a href="${escapeHtml(target)}">${text ? await this.inline(text) : escapeHtml(target)}</a>` }];
       }
       case 'url': {
-        const target = printRaw(lastRequiredArg(node)).trim();
+        const target = plainUrl(lastRequiredArg(node));
         return [{ kind: 'html', value: `<a href="${escapeHtml(target)}">${escapeHtml(target)}</a>` }];
       }
       case 'footnote': {
@@ -1016,6 +1031,11 @@ class LatexConverter {
     const notes = this.footnotes.splice(0).join('\n');
     return `${notes}\n`;
   }
+}
+
+/** An address as it is, without the backslashes LaTeX needs before % or #. */
+function plainUrl(nodes: Ast.Node[]): string {
+  return printRaw(nodes).trim().replace(/\\([%#&_{}~])/g, '$1');
 }
 
 function highlighted(html: string): string {

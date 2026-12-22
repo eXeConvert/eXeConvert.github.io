@@ -3,7 +3,7 @@ import { unzipSync } from 'fflate';
 /** Reads a file a document refers to by a relative path, or null when it is not available. */
 export type AssetResolver = (path: string) => Promise<Uint8Array | null>;
 
-export type ZipContentKind = 'elpx' | 'elp' | 'latex' | 'html';
+export type ZipContentKind = 'elpx' | 'elp' | 'latex' | 'lyx' | 'html';
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -28,7 +28,7 @@ export function unzipDocumentEntries(data: Uint8Array): Record<string, Uint8Arra
   return unzipSync(data, { filter: entry => !isIgnoredZipEntry(entry.name) });
 }
 
-/** Tells an eXeLearning project from a zipped LaTeX project or web page, all of which may arrive as a .zip. */
+/** Tells an eXeLearning project from a zipped LaTeX or LyX project or web page, all of which may arrive as a .zip. */
 export function detectZipContentKind(data: Uint8Array): ZipContentKind | null {
   const names: string[] = [];
   try {
@@ -47,6 +47,7 @@ export function detectZipContentKind(data: Uint8Array): ZipContentKind | null {
   if (names.includes('content.xml')) return 'elpx';
   if (names.includes('contentv3.xml')) return 'elp';
   if (names.some(name => /\.tex$/i.test(name))) return 'latex';
+  if (names.some(name => /\.lyx$/i.test(name))) return 'lyx';
   return names.some(name => /\.html?$/i.test(name)) ? 'html' : null;
 }
 
