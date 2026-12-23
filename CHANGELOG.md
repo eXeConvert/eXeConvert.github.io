@@ -9,6 +9,10 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+### Corregido
+- Si la web se ha actualizado mientras la página estaba abierta, al importar
+  LaTeX o LyX pide recargarla. Antes salía un error en inglés del navegador.
+
 ## [0.10.1] - 2026-12-23
 
 ### Corregido

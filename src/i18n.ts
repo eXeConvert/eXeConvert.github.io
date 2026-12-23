@@ -146,6 +146,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
 
     'error.selectAtLeastOnePage': 'Selecciona al menos una página para exportar.',
     'error.saveCancelled': 'Guardado cancelado por el usuario.',
+    'error.outdatedPage': 'No se ha podido cargar una parte de eXeConvert, seguramente porque se ha publicado una versión nueva. Recarga la página y vuelve a abrir el archivo.',
 
     'preview.title': 'Vista previa',
     'preview.openWindow': 'Abrir en ventana',
@@ -338,6 +339,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
 
     'error.selectAtLeastOnePage': 'Selecciona almenys una pàgina per exportar.',
     'error.saveCancelled': 'Desat cancel·lat per l’usuari.',
+    'error.outdatedPage': 'No s’ha pogut carregar una part d’eXeConvert, segurament perquè s’ha publicat una versió nova. Torna a carregar la pàgina i obre el fitxer una altra vegada.',
 
     'preview.title': 'Vista prèvia',
     'preview.openWindow': 'Obrir en finestra',
@@ -530,6 +532,7 @@ const dictionaries: Record<Locale, Record<string, string>> = {
 
     'error.selectAtLeastOnePage': 'Select at least one page to export.',
     'error.saveCancelled': 'Save cancelled by user.',
+    'error.outdatedPage': 'Part of eXeConvert could not be loaded, most likely because a new version has been published. Reload the page and open the file again.',
 
     'preview.title': 'Preview',
     'preview.openWindow': 'Open in window',

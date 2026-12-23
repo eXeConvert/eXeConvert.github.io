@@ -661,7 +661,7 @@ previewButton.addEventListener('click', async () => {
       setStatus(t('status.pdfCancelled'));
       return;
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     setStatus(t('status.errorPrefix', { message }), true);
   } finally {
     setBusyState(false);
@@ -683,7 +683,7 @@ saveIntermediateButton.addEventListener('click', async () => {
     );
     setStatus(savedWithDialog ? t('done.savedIntermediateElpxDialog') : t('done.savedIntermediateElpxDownload'));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     setStatus(t('status.errorPrefix', { message }), true);
   }
 });
@@ -765,7 +765,7 @@ form.addEventListener('submit', async event => {
           }),
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     setStatus(t('status.errorPrefix', { message }), true);
   }
 });
@@ -818,7 +818,7 @@ function handleSelectedFile(file: File | null): void {
       },
       error => {
         if (sequence === autoPreviewSequence && selectedFile === file) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = errorMessage(error);
           rejectSelectedFile(t('status.errorPrefix', { message }));
         }
       },
@@ -1133,6 +1133,13 @@ function setBusyState(isBusy: boolean): void {
   }
 }
 
+function errorMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  // Every release renames the parts of the app loaded on demand, so a page left
+  // open since before it asks for one that is gone. Each browser words it its way.
+  return /dynamically imported module|importing a module script failed/i.test(message) ? t('error.outdatedPage') : message;
+}
+
 function setButtonLabel(button: HTMLButtonElement, label: string): void {
   const labelNode = button.querySelector<HTMLElement>('.btn-label');
   if (labelNode) {
@@ -1349,7 +1356,7 @@ async function autoPreviewLegacyElp(file: File, sequence: number): Promise<void>
     if (sequence !== autoPreviewSequence || selectedFile !== file || selectedKind !== 'elp') {
       return;
     }
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     setStatus(t('status.errorPrefix', { message }), true);
   } finally {
     if (sequence === autoPreviewSequence && selectedFile === file && selectedKind === 'elp') {
