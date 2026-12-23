@@ -9,7 +9,28 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
+### Añadido
+- Documentos de LibreOffice (`.odt`) de entrada y de salida, en la web y en la
+  terminal (ADR 0013). Las fórmulas salen como fórmulas de LibreOffice, que se
+  pueden editar, y al importar pasan a LaTeX.
+- Conversión directa de cualquier formato de entrada a `.docx`, `.odt`, `.md` o
+  `.pdf`, sin guardar antes el `.elpx`: `execonvert informe.lyx informe.pdf`
+  (ADR 0012). En la web se elige en «Convertir a», también al importar. El
+  documento no lleva los títulos que eXeConvert pone al `.elpx` cuando el
+  original no los tiene («Página 1», «Contenido», el nombre del archivo).
+
+### Cambiado
+- Si `execonvert update` encuentra una versión que npm todavía no ofrece, lo
+  dice y pide probar más tarde. Antes salía el error de npm.
+
 ### Corregido
+- Al exportar a Markdown, las tablas se perdían y en su lugar quedaba un código
+  (`EXE_MD_TABLE_0…`).
+- Las celdas combinadas se conservan al importar.
+- Una página web sin `<head>` ya no repite su título como primer párrafo.
+- En el PDF, las fracciones de apartados seguidos ya no se tocan.
 - Si la web se ha actualizado mientras la página estaba abierta, al importar
   LaTeX o LyX pide recargarla. Antes salía un error en inglés del navegador.
 
