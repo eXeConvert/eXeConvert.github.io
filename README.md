@@ -214,6 +214,18 @@ npm run test:runtime
 El workflow **Test CLI and conversions** ejecuta las pruebas del actualizador
 en Linux, Windows y macOS; las conversiones y el navegador se comprueban en Linux.
 
+Hay dos pruebas más, explicadas en el [ADR 0015](adr/0015-corpus-de-elpx-y-pruebas-de-mutacion.md):
+
+```bash
+npm run test:corpus     # convierte los proyectos de ../elpx-test-corpus (o ELPX_CORPUS)
+npm run test:mutation   # pruebas de mutación; el informe queda en reports/mutation/mutation.html
+```
+
+La primera necesita `npm run build:cli` y una copia de
+[elpx-test-corpus](https://github.com/ateeducacion/elpx-test-corpus) junto al
+repositorio; sin ella se salta. La segunda tarda unos minutos y solo se lanza
+a mano.
+
 ## Organización del código
 
 La web y la CLI están separadas como dos frontends distintos sobre el mismo núcleo de conversión:

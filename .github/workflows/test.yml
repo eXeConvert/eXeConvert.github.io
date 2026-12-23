@@ -60,3 +60,12 @@ jobs:
         env:
           EXECONVERT_TEST_PDF: '1'
       - run: npm run test:runtime
+      - uses: actions/checkout@v7
+        with:
+          repository: ateeducacion/elpx-test-corpus
+          ref: v0.5.0
+          path: elpx-test-corpus
+          persist-credentials: false
+      - run: npm run test:corpus
+        env:
+          ELPX_CORPUS: elpx-test-corpus
