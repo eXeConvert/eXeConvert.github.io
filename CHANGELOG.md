@@ -9,6 +9,8 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Cambiado
 - Portada de la web más sencilla: una sola zona para abrir el archivo, el
   formato de salida en botones con su icono, las opciones de páginas plegadas y
