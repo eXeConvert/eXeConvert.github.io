@@ -9,6 +9,8 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-23
+
 ### Corregido
 - Importación de LaTeX y LyX, probada con otro documento real (ADR 0011):
   - Las imágenes se encuentran aunque su ruta empiece por carpetas que ya no
