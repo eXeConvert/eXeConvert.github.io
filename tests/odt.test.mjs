@@ -109,7 +109,7 @@ test('a LibreOffice document keeps its structure, its notes and its formulas', (
   await writeFile(join(dir, 'clave.odt'), zipSync(file));
   await writeFile(join(dir, 'roto.odt'), 'no es un zip');
   const failures = await Promise.allSettled(['clave.odt', 'roto.odt'].map(name => call([name, 'x.md'], dir)));
-  assert.match(failures[0].reason.stderr, /contrase/i);
+  assert.match(failures[0].reason.stderr, /contrase|password/i);
   assert.match(failures[1].reason.stderr, /\.odt/);
 }));
 
