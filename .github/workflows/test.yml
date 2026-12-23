@@ -40,6 +40,8 @@ jobs:
       - run: npm run test:html
       - run: npm run test:latex
       - run: npm run test:lyx
+      - run: npm run test:odt
+      - run: npm run test:direct
       - run: npm run test:pdf
   conversions:
     runs-on: ubuntu-latest
@@ -53,4 +55,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build:all
+      - run: npm run test:direct
+        env:
+          EXECONVERT_TEST_PDF: '1'
       - run: npm run test:runtime

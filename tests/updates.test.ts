@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   RELEASE_REPO, autoCheckAllowed, automaticCheck, detectInstallation, downloadAsset,
-  installNpm, isNewer, latestRelease, packageRoot, selectAsset, stableVersion, validateRelease,
+  installNpm, isNewer, latestRelease, notOnNpmYet, offeredByNpm, packageRoot, selectAsset, stableVersion, validateRelease,
   type Asset, type Release,
 } from '../cli/updates.js';
 
@@ -149,4 +149,18 @@ test('npm updater uses the existing global or local scope and pins release versi
   await installNpm('v0.5.0', root, async (args, capture, cwd) => { calls.push({ args, capture, cwd }); return join(directory, 'other/global'); });
   assert.deepEqual(calls[1], { args: ['install', 'execonvert@0.5.0'], capture: false, cwd: await realpath(directory) });
   await assert.rejects(installNpm('v0.5.0', root, async () => { throw new Error('npm failed'); }), /npm failed/);
+});
+
+test('a release that npm does not offer yet is told apart from other failures', async () => {
+  const failing = (npmErrors: string) => async () => { throw Object.assign(new Error('npm exited with code 1'), { npmErrors }); };
+  assert.equal(await offeredByNpm('v0.5.0', async args => {
+    assert.deepEqual(args, ['view', 'execonvert@0.5.0', 'version']);
+    return '0.5.0';
+  }), true);
+  assert.equal(await offeredByNpm('v0.5.0', async () => ''), false);
+  assert.equal(await offeredByNpm('v0.5.0', failing('npm error code E404')), false);
+  // Without a network the installation goes on and gives npm's own error.
+  assert.equal(await offeredByNpm('v0.5.0', failing('npm error code ENOTFOUND')), true);
+  assert.ok(notOnNpmYet({ npmErrors: 'npm error code ETARGET\nnpm error notarget No matching version' }));
+  assert.ok(!notOnNpmYet(new Error('npm exited with code 1')));
 });

@@ -75,6 +75,12 @@ function parseHtml(data: Uint8Array): Document {
   // the CLI runs on, returns a document without them and cannot be queried.
   const markup = /<html[\s>]/i.test(source) ? source : `<!doctype html><html><body>${source}</body></html>`;
   const document = new DOMParser().parseFromString(markup, 'text/html');
+  // Without a <head> of its own, that leaves the <title> among the text.
+  for (const title of Array.from(document.body?.querySelectorAll('title') ?? [])) {
+    if (!title.closest('svg')) {
+      document.head.appendChild(title);
+    }
+  }
   if (!document.body) {
     throw new Error('El archivo HTML no tiene contenido.');
   }
@@ -95,6 +101,7 @@ async function buildPageProject(
   const project = buildProjectFromHtml(html, filename, options, pageTitle);
   if (pageTitle && project.title === stemOf(filename)) {
     project.title = pageTitle;
+    project.untitled = false;
   }
   return project;
 }
@@ -360,6 +367,7 @@ async function buildSiteProject(
   const pages: ImportedPage[] = [];
   const pageIndexes: number[] = [];
   let projectTitle = '';
+  let untitled = true;
   const siteMenu = site.menuTargets(sitePages[0].path);
 
   for (const sitePage of sitePages) {
@@ -381,7 +389,9 @@ async function buildSiteProject(
     // Each file is imported as a page of its own: its other headings make
     // blocks, or subpages of it, as they would in a single page.
     const imported = buildProjectFromHtml(html, name, options, pageTitle);
-    projectTitle ||= titleOf(document) || imported.title;
+    const ownTitle = titleOf(document);
+    untitled &&= !ownTitle && Boolean(imported.untitled);
+    projectTitle ||= ownTitle || imported.title;
 
     const parent = sitePage.parent === null ? null : pageIndexes[sitePage.parent];
     const localIndexes: number[] = [];
@@ -390,7 +400,7 @@ async function buildSiteProject(
       const placed = placeUnder(pages, pageParent);
       pages.push({
         ...page,
-        ...(localIndex === 0 ? { id: ids.get(sitePage.path), title: pageTitle } : {}),
+        ...(localIndex === 0 ? { id: ids.get(sitePage.path), title: pageTitle, untitled: false } : {}),
         level: placed.level,
         parentIndex: placed.parentIndex,
       });
@@ -399,7 +409,7 @@ async function buildSiteProject(
     pageIndexes.push(localIndexes[0]);
   }
 
-  return { title: projectTitle || stemOf(filename), subtitle: '', pages };
+  return { title: projectTitle || stemOf(filename), untitled, subtitle: '', pages };
 }
 
 /** Level and parent for a page under `parent`. eXeLearning projects made here go four levels deep; deeper pages become siblings of their parent. */

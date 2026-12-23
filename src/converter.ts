@@ -35,6 +35,7 @@ import mammoth from 'mammoth';
 import pdfMake from 'pdfmake/build/pdfmake.js';
 // @ts-expect-error virtual font bundle import without stable typings
 import pdfFonts from 'pdfmake/build/vfs_fonts.js';
+import type { InventedTitles } from './docx-import.js';
 
 export interface ConvertProgress {
   phase: 'read' | 'parse' | 'filter' | 'render' | 'docx' | 'pdf';
@@ -71,6 +72,8 @@ export interface ElpxPageInfo {
 export interface ElpxExportOptions {
   selectedPageIds?: string[];
   useRenderedPages?: boolean;
+  /** Titles made up by the importer of another format, which the document must not carry (ADR 0012). */
+  invented?: InventedTitles;
 }
 
 interface ParsedProject {
@@ -104,7 +107,7 @@ interface InlineStyle {
   color?: string;
 }
 
-interface RenderedImageData {
+export interface RenderedImageData {
   data: Uint8Array;
   mime: string;
   width: number;
@@ -185,7 +188,7 @@ export async function convertElpxToDocx(
   const entries = unzipSync(input);
 
   onProgress?.({ phase: 'parse', message: 'Analizando content.xml...', messageKey: 'progress.parseContentXml' });
-  const project = parseProject(entries);
+  const project = parseProject(entries, options?.invented);
   const scopedProject = scopeProjectToSelection(project, options?.selectedPageIds);
   const assets = collectAssets(entries);
 
@@ -193,6 +196,7 @@ export async function convertElpxToDocx(
   onProgress?.({ phase: 'render', message: 'Generando HTML intermedio...', messageKey: 'progress.renderHtml' });
   const html = await buildHtmlDocument(project, scopedProject, assets, entries, {
     useRenderedPages: options?.useRenderedPages,
+    showTitle: !options?.invented?.project,
   });
 
   return convertHtmlToDocxResult(
@@ -217,7 +221,7 @@ export async function convertElpxToHtml(
   const entries = unzipSync(input);
 
   onProgress?.({ phase: 'parse', message: 'Analizando content.xml...', messageKey: 'progress.parseContentXml' });
-  const project = parseProject(entries);
+  const project = parseProject(entries, options?.invented);
   const scopedProject = scopeProjectToSelection(project, options?.selectedPageIds);
   const assets = collectAssets(entries);
 
@@ -225,6 +229,7 @@ export async function convertElpxToHtml(
   onProgress?.({ phase: 'render', message: 'Generando HTML intermedio...', messageKey: 'progress.renderHtml' });
   const html = await buildHtmlDocument(project, scopedProject, assets, entries, {
     useRenderedPages: options?.useRenderedPages,
+    showTitle: !options?.invented?.project,
   });
 
   return {
@@ -309,6 +314,8 @@ export function buildPrintableHtmlDocument(htmlDocument: string, options?: Print
     .pdf-preview table { border-collapse: collapse; width: 100%; margin: 10pt 0; }
     .pdf-preview td, .pdf-preview th { border: 0.6px solid #d7ddd2; padding: 6px; vertical-align: top; }
     .pdf-preview img { height: auto; }
+    /* Fractions on consecutive lines would touch. */
+    .pdf-preview mjx-container > svg { margin: 2.5pt 0; }
     @media print {
       html, body { background: #fff; }
       .pdf-preview {
@@ -2439,7 +2446,7 @@ async function buildDocxPreviewHtml(blob: Blob, title: string, language: string)
   }
 }
 
-function buildMathEnabledSourcePreviewHtml(htmlDocument: string, title: string, language: string): string {
+export function buildMathEnabledSourcePreviewHtml(htmlDocument: string, title: string, language: string): string {
   const parsed = new DOMParser().parseFromString(htmlDocument, 'text/html');
   for (const script of Array.from(parsed.querySelectorAll('script'))) {
     script.remove();
@@ -2492,7 +2499,7 @@ function buildMathEnabledSourcePreviewHtml(htmlDocument: string, title: string, 
 </html>`;
 }
 
-function parseProject(entries: Record<string, Uint8Array>): ParsedProject {
+function parseProject(entries: Record<string, Uint8Array>, invented?: InventedTitles): ParsedProject {
   const contentEntry = entries['content.xml'];
   if (!contentEntry) {
     throw new Error('No se ha encontrado content.xml. Esta versión inicial solo soporta ELPX modernos de eXeLearning 4.');
@@ -2512,7 +2519,7 @@ function parseProject(entries: Record<string, Uint8Array>): ParsedProject {
   const navStructures = Array.from(xmlDoc.getElementsByTagName('odeNavStructure'));
 
   const pages = navStructures
-    .map(node => parsePageNode(node))
+    .map(node => parsePageNode(node, invented))
     .filter((page): page is ParsedPage => page !== null);
 
   return {
@@ -2524,13 +2531,13 @@ function parseProject(entries: Record<string, Uint8Array>): ParsedProject {
   };
 }
 
-function parsePageNode(node: Element): ParsedPage | null {
+function parsePageNode(node: Element, invented?: InventedTitles): ParsedPage | null {
   const id = getDirectText(node, 'odePageId');
   if (!id) {
     return null;
   }
 
-  const title = getDirectText(node, 'pageName') || 'Página sin título';
+  const title = invented?.ids.has(id) ? '' : getDirectText(node, 'pageName') || 'Página sin título';
   const parentId = normalizeNullable(getDirectText(node, 'odeParentPageId'));
   const order = Number.parseInt(getDirectText(node, 'odeNavStructureOrder') || '0', 10) || 0;
   const pageStructures = getDirectChildren(node, 'odePagStructures')
@@ -2539,7 +2546,9 @@ function parsePageNode(node: Element): ParsedPage | null {
 
   const fragments: string[] = [];
   for (const pageStructure of pageStructures) {
-    const blockTitle = normalizeWhitespace(getDirectText(pageStructure, 'blockName') || '');
+    const blockTitle = invented?.ids.has(getDirectText(pageStructure, 'odeBlockId') || '')
+      ? ''
+      : normalizeWhitespace(getDirectText(pageStructure, 'blockName') || '');
     const components = getDirectChildren(pageStructure, 'odeComponents')
       .flatMap(group => getDirectChildren(group, 'odeComponent'))
       .sort((a, b) => getOrder(a, 'odeComponentsOrder') - getOrder(b, 'odeComponentsOrder'));
@@ -2584,7 +2593,7 @@ async function buildHtmlDocument(
   scopedProject: ParsedProject,
   assets: Map<string, AssetEntry>,
   entries: Record<string, Uint8Array>,
-  options?: { useRenderedPages?: boolean },
+  options?: { useRenderedPages?: boolean; showTitle?: boolean },
 ): Promise<string> {
   const renderedPages =
     options?.useRenderedPages === false ? null : await extractRenderedExportedPageFragments(entries);
@@ -2605,7 +2614,7 @@ async function buildHtmlDocument(
 
       const pageHeadingTag = `h${clampHeadingLevel(page.depth)}`;
       return `<section class="page">
-<${pageHeadingTag}>${escapeHtml(page.title)}</${pageHeadingTag}>
+${page.title ? `<${pageHeadingTag}>${escapeHtml(page.title)}</${pageHeadingTag}>` : ''}
 ${content}
 </section>`;
     })
@@ -2635,7 +2644,7 @@ ${content}
   </style>
 </head>
 <body>
-  <h1>${escapeHtml(scopedProject.title)}</h1>
+  ${options?.showTitle !== false ? `<h1>${escapeHtml(scopedProject.title)}</h1>` : ''}
   ${scopedProject.subtitle ? `<p class="project-subtitle">${escapeHtml(scopedProject.subtitle)}</p>` : ''}
   ${sections || '<p>El proyecto no contiene contenido exportable.</p>'}
 </body>
@@ -4228,7 +4237,7 @@ function isBlockLikeImage(node: HTMLElement): boolean {
   return tag === 'figure';
 }
 
-function parseDataUrlImage(dataUrl: string): RenderedImageData | null {
+export function parseDataUrlImage(dataUrl: string): RenderedImageData | null {
   const match = dataUrl.match(/^data:([^;,]+)?(;base64)?,(.*)$/);
   if (!match) {
     return null;
@@ -4505,7 +4514,7 @@ function parseInlineText(value: string, style: InlineStyle): ParagraphChild[] {
   return parts.length > 0 ? parts : [new TextRun({ text: normalized, ...style })];
 }
 
-function sanitizeLatexMathExpression(expression: string): string {
+export function sanitizeLatexMathExpression(expression: string): string {
   return expression
     .replace(/\\label\{[^}]*\}/g, ' ')
     .replace(/\\nonumber\b/g, ' ')

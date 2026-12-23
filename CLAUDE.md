@@ -48,6 +48,8 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 | `converter.ts` | Parse `.elpx`, page selection, HTML normalization, export to `.docx` and `.pdf`. PDF in Node uses Puppeteer + MathJax SVG; `pdfmake` is the browser fallback. |
 | `legacy-elp.ts` | Convert `.elp` (legacy) to `.elpx` using bundled eXeLearning importers/exporters. |
 | `docx-import.ts` | Import `.docx` → `.elpx`. |
+| `odt-import.ts`, `odt-export.ts` | `.odt` in and out (ADR 0013). |
+| `starmath.ts`, `mathml-latex.ts` | Formulas of an `.odt`: MathML → StarMath (what LibreOffice reads) and MathML → LaTeX. |
 | `elpx-markdown.ts` | Export `.elpx` → `.md`. |
 | `markdown-import.ts` | Import `.md`/`.txt` → `.elpx`. |
 | `html-import.ts` | Import `.html`/`.htm`/`.zip` (web page + images, or a whole site such as a Google Takeout export, ADR 0003) → `.elpx`. |
@@ -62,14 +64,8 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 ### Conversion matrix
 
 ```
-.elp  → .elpx, .md, .docx, .pdf  (via intermediate .elpx)
-.elpx → .md, .docx, .pdf
-.docx → .elpx
-.md   → .elpx
-.html → .elpx
-.tex  → .elpx
-.lyx  → .elpx                    (ADR 0010)
-.pdf  → .elpx                    (ADR 0007, 0008)
+in:  .elp .elpx .docx .odt .md .html .tex .lyx .pdf .zip
+out: .elpx .docx .odt .md .pdf   (any in → any out but its own format, always through an .elpx, ADR 0012)
 .zip  → by contents: content.xml = .elpx, contentv3.xml = .elp, any .tex = LaTeX project, any .lyx = LyX project, else .html page
 ```
 
@@ -77,6 +73,9 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 
 - **Empty pages are kept on `.docx` import.** A heading with no text below it produces a page with an empty text iDevice. This is deliberate: some people write only the outline in Word, import it and fill in the content in eXeLearning. Do not clean up those components.
 - **The `.elpx → .docx → .elpx` round trip is a diagnostic, not a use case.** People convert in one direction only. Before prioritising a difference found in a round trip, check that it also shows up in a one-way conversion.
+
+- **Titles made up by the importer** («Página 1», «Contenido», the file name) stay in the `.elpx` and out of a direct conversion: the importer reports them in `InventedTitles`.
+- **linkedom, the CLI's DOM, is not a browser**: it splits text at every entity, and its elements are not instances of the specific classes (`HTMLTableRowElement`). Compare tag names, and join adjacent text nodes before looking for formulas.
 
 ### Static web pages
 

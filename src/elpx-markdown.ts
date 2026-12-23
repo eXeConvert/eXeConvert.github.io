@@ -2,10 +2,12 @@ import TurndownService from 'turndown';
 // @ts-expect-error turndown-plugin-gfm does not ship TypeScript declarations.
 import { gfm } from 'turndown-plugin-gfm';
 import { convertElpxToHtml, type ConvertProgress } from './converter.js';
+import type { InventedTitles } from './docx-import.js';
 
 export interface MarkdownExportOptions {
   includeImages: boolean;
   selectedPageIds?: string[];
+  invented?: InventedTitles;
 }
 
 export interface MarkdownExportResult {
@@ -25,6 +27,7 @@ export async function convertElpxToMarkdown(
       selectedPageIds: options.selectedPageIds,
       // Markdown should be generated from the stable exported source, not from rendered browser output.
       useRenderedPages: false,
+      invented: options.invented,
     },
     onProgress,
   );
@@ -49,7 +52,7 @@ function normalizeGeneratedMarkdown(markdown: string): string {
 function convertHtmlDocumentToMarkdown(html: string, options: MarkdownExportOptions): string {
   const document = new DOMParser().parseFromString(html, 'text/html');
   const root = document.body;
-  const title = root.querySelector('h1')?.textContent?.trim() || '';
+  const title = Array.from(root.children).find(child => child.tagName === 'H1')?.textContent?.trim() || '';
   const subtitle = root.querySelector('.project-subtitle')?.textContent?.trim() || '';
   const sections = Array.from(root.querySelectorAll('section.page'));
 
@@ -116,7 +119,7 @@ function turndownFragment(root: HTMLElement, turndown: TurndownService, options:
   const tableTokens = replaceTablesWithMarkdownTokens(clone, options);
   let markdown = turndown.turndown(clone.innerHTML);
   for (const [token, tableMarkdown] of tableTokens) {
-    markdown = markdown.replace(token, `\n\n${tableMarkdown}\n\n`);
+    markdown = markdown.replace(token, () => `\n\n${tableMarkdown}\n\n`);
   }
   return markdown;
 }
@@ -133,7 +136,7 @@ function replaceTablesWithMarkdownTokens(root: HTMLElement, options: MarkdownExp
 
   tables.forEach((table, index) => {
     const markdown = tableElementToMarkdown(table, cellTurndown);
-    const token = `EXE_MD_TABLE_${index}_${Math.random().toString(36).slice(2, 10)}`;
+    const token = `EXEMDTABLE${index}X${Math.random().toString(36).slice(2, 10)}X`;
     tokens.set(token, markdown);
     table.replaceWith(root.ownerDocument.createTextNode(token));
   });
@@ -174,28 +177,9 @@ function tableElementToMarkdown(table: HTMLTableElement, cellTurndown: TurndownS
 }
 
 function extractTableRows(table: HTMLTableElement, cellTurndown: TurndownService): string[][] {
-  const view = table.ownerDocument.defaultView;
-  const HTMLElementCtor = view?.HTMLElement;
-  const HTMLTableRowElementCtor = view?.HTMLTableRowElement;
-  const HTMLTableCellElementCtor = view?.HTMLTableCellElement;
-  const rowGroups = Array.from(table.children).filter(
-    (child): child is HTMLElement => {
-      const isElement = HTMLElementCtor ? child instanceof HTMLElementCtor : child.nodeType === 1;
-      return isElement && ['thead', 'tbody', 'tfoot'].includes((child as HTMLElement).tagName.toLowerCase());
-    },
-  );
-  const directRows =
-    rowGroups.length > 0
-      ? rowGroups.flatMap(group => Array.from(group.children))
-      : Array.from(table.children);
-  const tableRows = directRows.filter(
-    (row): row is HTMLTableRowElement => {
-      if (HTMLTableRowElementCtor) {
-        return row instanceof HTMLTableRowElementCtor;
-      }
-      return row.nodeType === 1 && (row as Element).tagName.toLowerCase() === 'tr';
-    },
-  );
+  // By their names: the classes of the elements are not the same in every DOM this runs on.
+  const named = (parent: Element, names: RegExp) => Array.from(parent.children).filter(child => names.test(child.tagName));
+  const tableRows = [table, ...named(table, /^(?:thead|tbody|tfoot)$/i)].flatMap(group => named(group, /^tr$/i));
 
   const grid: string[][] = [];
   for (const rowElement of tableRows) {
@@ -206,13 +190,7 @@ function extractTableRows(table: HTMLTableElement, cellTurndown: TurndownService
       columnIndex += 1;
     }
 
-    for (const cell of Array.from(rowElement.children)) {
-      const isTableCell = HTMLTableCellElementCtor
-        ? cell instanceof HTMLTableCellElementCtor
-        : cell.nodeType === 1 && /^(td|th)$/i.test((cell as Element).tagName);
-      if (!isTableCell) {
-        continue;
-      }
+    for (const cell of named(rowElement, /^t[dh]$/i)) {
       const tableCell = cell as HTMLTableCellElement;
 
       while (row[columnIndex] !== undefined) {

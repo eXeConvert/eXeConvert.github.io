@@ -9,11 +9,12 @@ import {
   buildPdfBlobFromPrintableHtml,
   convertElpxToDocx,
   convertElpxToHtml,
-  convertHtmlToDocxResult,
   inspectElpx,
   inspectElpxPages,
 } from '../src/converter.js';
-import { convertDocxToElpx } from '../src/docx-import.js';
+import { convertDocxToElpx, type DocxImportOptions, type InventedTitles } from '../src/docx-import.js';
+import { convertElpxToOdt, ODT_MIME } from '../src/odt-export.js';
+import { convertOdtToElpx, OdtImportError } from '../src/odt-import.js';
 import { convertElpxToMarkdown } from '../src/elpx-markdown.js';
 import { convertHtmlToElpxProject } from '../src/html-import.js';
 import { convertLatexToElpx } from '../src/latex-import.js';
@@ -36,7 +37,7 @@ type InspectPage = {
 
 type StructureValue = 'page' | 'subpage' | 'idevice' | 'resource-title';
 
-type FileFormat = 'elp' | 'elpx' | 'docx' | 'markdown' | 'pdf' | 'html' | 'latex' | 'lyx';
+type FileFormat = 'elp' | 'elpx' | 'docx' | 'markdown' | 'pdf' | 'html' | 'latex' | 'lyx' | 'odt';
 
 type StructureOptions = {
   h1: StructureValue;
@@ -98,20 +99,22 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.elp': '.elp',
     'help.input.elpx': '.elpx',
     'help.input.docx': '.docx',
+    'help.input.odt': '.odt',
     'help.input.markdown': '.md, .txt',
     'help.input.html': '.html, .htm',
     'help.input.latex': '.tex',
     'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
     'help.input.zip': '.zip (proyecto de eXeLearning, o página web o documento LaTeX o LyX con sus imágenes)',
-    'help.output.elp': 'desde .elp: .elpx, .md, .docx, .pdf',
-    'help.output.elpx': 'desde .elpx: .md, .docx, .pdf',
-    'help.output.docx': 'desde .docx: .elpx',
-    'help.output.markdown': 'desde .md/.txt: .elpx',
-    'help.output.html': 'desde .html/.htm: .elpx',
-    'help.output.latex': 'desde .tex: .elpx',
-    'help.output.lyx': 'desde .lyx: .elpx',
-    'help.output.pdf': 'desde .pdf: .elpx',
+    'help.output.elp': 'desde .elp: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.elpx': 'desde .elpx: .md, .docx, .odt, .pdf',
+    'help.output.docx': 'desde .docx: .elpx, .md, .odt, .pdf',
+    'help.output.odt': 'desde .odt: .elpx, .md, .docx, .pdf',
+    'help.output.markdown': 'desde .md/.txt: .elpx, .docx, .odt, .pdf',
+    'help.output.html': 'desde .html/.htm: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.latex': 'desde .tex: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.lyx': 'desde .lyx: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.pdf': 'desde .pdf: .elpx, .md, .docx, .odt',
     'help.output.zip': 'desde .zip: lo que admita su contenido',
     'help.option.to': 'Formato de salida para conversión múltiple (elpx, docx, md, pdf). Los archivos no compatibles se ignoran.',
     'warn.skippedInput': 'Aviso: se ignora {file}: no se puede convertir a {format}.',
@@ -121,7 +124,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pages': 'Exporta solo las referencias de página seleccionadas de un .elpx; en un .pdf, convierte solo esas páginas (1-3,5)',
     'help.option.pageId': 'Exporta solo el identificador interno de página indicado (repetible)',
     'help.option.pageIds': 'Exporta solo los identificadores internos de página indicados',
-    'help.option.images': 'Mantiene imágenes embebidas al exportar .elpx a Markdown',
+    'help.option.images': 'Mantiene imágenes embebidas al exportar a Markdown',
     'help.option.keepHeaders': 'Al importar un .pdf, conserva los encabezados y pies que se repiten en las páginas',
     'help.option.noImages': 'Al importar un .pdf, deja fuera las imágenes y las fórmulas detectadas como imagen',
     'help.option.ocr': 'Al importar un .pdf, aplica OCR a las páginas escaneadas (la primera vez descarga los datos del idioma)',
@@ -145,6 +148,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'warn.latexUnrecognized': 'Aviso: comandos de LaTeX sin conversión en {file} (se ha conservado su texto): {list}',
     'warn.missingImages': 'Aviso: imágenes que no se han incluido de {file} (no se encuentran o su formato no se admite): {list}',
     'error.unknownPageRef': 'Referencia de página desconocida: {ref}',
+    'error.sameFormat': 'El archivo de salida tiene el mismo formato que el de entrada ({input}). Elige otro: .elpx, .docx, .odt, .pdf o .md.',
     'error.unsupportedConversion': 'Conversión no compatible: {input} -> {output}',
     'error.pdfLibraries': 'No se puede abrir el navegador que crea los PDF: a este equipo le faltan bibliotecas del sistema. En Debian o Ubuntu, instala eXeConvert con el paquete .deb, que las añade solo; si no, pide ayuda a quien administre el equipo. Las demás conversiones funcionan igual.',
     'error.prefix': 'Error: {message}',
@@ -176,20 +180,22 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.elp': '.elp',
     'help.input.elpx': '.elpx',
     'help.input.docx': '.docx',
+    'help.input.odt': '.odt',
     'help.input.markdown': '.md, .txt',
     'help.input.html': '.html, .htm',
     'help.input.latex': '.tex',
     'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
     'help.input.zip': '.zip (projecte d’eXeLearning, o pàgina web o document LaTeX o LyX amb les seves imatges)',
-    'help.output.elp': 'des de .elp: .elpx, .md, .docx, .pdf',
-    'help.output.elpx': 'des de .elpx: .md, .docx, .pdf',
-    'help.output.docx': 'des de .docx: .elpx',
-    'help.output.markdown': 'des de .md/.txt: .elpx',
-    'help.output.html': 'des de .html/.htm: .elpx',
-    'help.output.latex': 'des de .tex: .elpx',
-    'help.output.lyx': 'des de .lyx: .elpx',
-    'help.output.pdf': 'des de .pdf: .elpx',
+    'help.output.elp': 'des de .elp: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.elpx': 'des de .elpx: .md, .docx, .odt, .pdf',
+    'help.output.docx': 'des de .docx: .elpx, .md, .odt, .pdf',
+    'help.output.odt': 'des de .odt: .elpx, .md, .docx, .pdf',
+    'help.output.markdown': 'des de .md/.txt: .elpx, .docx, .odt, .pdf',
+    'help.output.html': 'des de .html/.htm: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.latex': 'des de .tex: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.lyx': 'des de .lyx: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.pdf': 'des de .pdf: .elpx, .md, .docx, .odt',
     'help.output.zip': 'des de .zip: el que admeti el seu contingut',
     'help.option.to': 'Format de sortida per a conversió múltiple (elpx, docx, md, pdf). Els fitxers no compatibles s’ignoren.',
     'warn.skippedInput': 'Avís: s’ignora {file}: no es pot convertir a {format}.',
@@ -199,7 +205,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pages': 'Exporta només les referències de pàgina seleccionades d’un .elpx; en un .pdf, converteix només aquestes pàgines (1-3,5)',
     'help.option.pageId': 'Exporta només l’identificador intern de pàgina indicat (repetible)',
     'help.option.pageIds': 'Exporta només els identificadors interns de pàgina indicats',
-    'help.option.images': 'Manté imatges incrustades en exportar .elpx a Markdown',
+    'help.option.images': 'Manté imatges incrustades en exportar a Markdown',
     'help.option.keepHeaders': 'En importar un .pdf, conserva els encapçalaments i peus que es repeteixen a les pàgines',
     'help.option.noImages': 'En importar un .pdf, deixa fora les imatges i les fórmules detectades com a imatge',
     'help.option.ocr': 'En importar un .pdf, aplica OCR a les pàgines escanejades (la primera vegada baixa les dades de l’idioma)',
@@ -223,6 +229,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'warn.latexUnrecognized': 'Avís: ordres de LaTeX sense conversió a {file} (se n’ha conservat el text): {list}',
     'warn.missingImages': 'Avís: imatges que no s’han inclòs de {file} (no es troben o el format no s’admet): {list}',
     'error.unknownPageRef': 'Referència de pàgina desconeguda: {ref}',
+    'error.sameFormat': 'El fitxer de sortida té el mateix format que el d’entrada ({input}). Tria’n un altre: .elpx, .docx, .odt, .pdf o .md.',
     'error.unsupportedConversion': 'Conversió no compatible: {input} -> {output}',
     'error.pdfLibraries': 'No es pot obrir el navegador que crea els PDF: a aquest equip li falten biblioteques del sistema. A Debian o Ubuntu, instal·la eXeConvert amb el paquet .deb, que les afegeix tot sol; si no, demana ajuda a qui administri l’equip. La resta de conversions funcionen igual.',
     'error.prefix': 'Error: {message}',
@@ -254,20 +261,22 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.elp': '.elp',
     'help.input.elpx': '.elpx',
     'help.input.docx': '.docx',
+    'help.input.odt': '.odt',
     'help.input.markdown': '.md, .txt',
     'help.input.html': '.html, .htm',
     'help.input.latex': '.tex',
     'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
     'help.input.zip': '.zip (eXeLearning project, or web page or LaTeX or LyX document with its images)',
-    'help.output.elp': 'from .elp: .elpx, .md, .docx, .pdf',
-    'help.output.elpx': 'from .elpx: .md, .docx, .pdf',
-    'help.output.docx': 'from .docx: .elpx',
-    'help.output.markdown': 'from .md/.txt: .elpx',
-    'help.output.html': 'from .html/.htm: .elpx',
-    'help.output.latex': 'from .tex: .elpx',
-    'help.output.lyx': 'from .lyx: .elpx',
-    'help.output.pdf': 'from .pdf: .elpx',
+    'help.output.elp': 'from .elp: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.elpx': 'from .elpx: .md, .docx, .odt, .pdf',
+    'help.output.docx': 'from .docx: .elpx, .md, .odt, .pdf',
+    'help.output.odt': 'from .odt: .elpx, .md, .docx, .pdf',
+    'help.output.markdown': 'from .md/.txt: .elpx, .docx, .odt, .pdf',
+    'help.output.html': 'from .html/.htm: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.latex': 'from .tex: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.lyx': 'from .lyx: .elpx, .md, .docx, .odt, .pdf',
+    'help.output.pdf': 'from .pdf: .elpx, .md, .docx, .odt',
     'help.output.zip': 'from .zip: whatever its contents allow',
     'help.option.to': 'Output format for batch conversion (elpx, docx, md, pdf). Incompatible files are skipped.',
     'warn.skippedInput': 'Warning: skipping {file}: it cannot be converted to {format}.',
@@ -277,7 +286,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pages': 'Export only selected page refs from an .elpx input; for a .pdf, convert only those pages (1-3,5)',
     'help.option.pageId': 'Export only the given internal page id (repeatable)',
     'help.option.pageIds': 'Export only the given internal page ids',
-    'help.option.images': 'Keep embedded images when exporting .elpx to Markdown',
+    'help.option.images': 'Keep embedded images when exporting to Markdown',
     'help.option.keepHeaders': 'When importing a .pdf, keep the headers and footers repeated on its pages',
     'help.option.noImages': 'When importing a .pdf, leave out images and formulas detected as images',
     'help.option.ocr': 'When importing a .pdf, apply OCR to scanned pages (downloads the language data the first time)',
@@ -301,6 +310,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'warn.latexUnrecognized': 'Warning: LaTeX commands with no conversion in {file} (their text was kept): {list}',
     'warn.missingImages': 'Warning: images left out of {file} (not found, or in an unsupported format): {list}',
     'error.unknownPageRef': 'Unknown page ref: {ref}',
+    'error.sameFormat': 'The output file has the same format as the input ({input}). Choose another: .elpx, .docx, .odt, .pdf or .md.',
     'error.unsupportedConversion': 'Unsupported conversion: {input} -> {output}',
     'error.pdfLibraries': 'The browser that makes the PDFs cannot start: this computer is missing some system libraries. On Debian or Ubuntu, install eXeConvert with the .deb package, which adds them; otherwise, ask whoever manages the computer. All other conversions work as usual.',
     'error.prefix': 'Error: {message}',
@@ -395,6 +405,7 @@ ${t('help.inputs')}:
   ${t('help.input.elp')}
   ${t('help.input.elpx')}
   ${t('help.input.docx')}
+  ${t('help.input.odt')}
   ${t('help.input.markdown')}
   ${t('help.input.html')}
   ${t('help.input.latex')}
@@ -406,6 +417,7 @@ ${t('help.outputs')}:
   ${t('help.output.elp')}
   ${t('help.output.elpx')}
   ${t('help.output.docx')}
+  ${t('help.output.odt')}
   ${t('help.output.markdown')}
   ${t('help.output.html')}
   ${t('help.output.latex')}
@@ -443,6 +455,9 @@ ${t('help.examples')}:
   execonvert notes.tex notes.elpx
   execonvert notes.lyx notes.elpx
   execonvert overleaf-project.zip notes.elpx
+  execonvert notes.lyx notes.pdf
+  execonvert notes.docx notes.md --images
+  execonvert notes.odt notes.elpx
   execonvert report.pdf report.elpx --pages 1-10 --ocr
   execonvert *.elpx --to docx
   execonvert *.elpx --to pdf --out-dir ./output
@@ -698,6 +713,8 @@ function detectFormat(filePath: string, t: CliTranslator['t']): FileFormat | 'zi
       return 'elpx';
     case '.docx':
       return 'docx';
+    case '.odt':
+      return 'odt';
     case '.pdf':
       return 'pdf';
     case '.md':
@@ -763,6 +780,8 @@ function buildMime(format: FileFormat): string {
       return 'application/zip';
     case 'docx':
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'odt':
+      return ODT_MIME;
     case 'markdown':
       return 'text/markdown;charset=utf-8';
     case 'html':
@@ -858,14 +877,28 @@ const PDF_PROGRESS_KEYS: Record<string, string> = {
   ocr: 'progress.pdfOcr',
 };
 
+type ImportedElpx = {
+  blob: Blob;
+  filename: string;
+  pageCount: number;
+  blockCount: number;
+  /** Titles the importer made up; a converted .elp has none (ADR 0012). */
+  invented?: InventedTitles;
+  /** What the --json output says about this import, besides the counts. */
+  details?: Record<string, unknown>;
+};
+
+function headingOptions(args: ParsedArgs): DocxImportOptions {
+  return {
+    heading1Mode: args.h1 === 'resource-title' ? 'resource' : 'page',
+    heading2Mode: args.h2 === 'subpage' ? 'page' : 'block',
+    heading3Mode: args.h3 === 'subpage' ? 'page' : 'block',
+    heading4Mode: args.h4 === 'subpage' ? 'page' : 'block',
+  };
+}
+
 // PDF → .elpx with EdiMarkdown's converter running in Node (ADR 0008).
-async function convertPdfInput(
-  args: ParsedArgs,
-  inputPath: string,
-  outputPath: string,
-  inputFile: File,
-  i18n: CliTranslator,
-): Promise<void> {
+async function importPdf(args: ParsedArgs, inputPath: string, inputFile: File, i18n: CliTranslator): Promise<ImportedElpx> {
   // A long document reports every page: show the first, every tenth and the last.
   const onProgress = (stage: string, done: number, total: number) => {
     if (stage === 'loading') {
@@ -902,29 +935,83 @@ async function convertPdfInput(
   const result = await convertPdfResultToElpx(
     pdf,
     basename(inputPath),
-    {
-      heading1Mode: args.h1 === 'resource-title' ? 'resource' : 'page',
-      heading2Mode: args.h2 === 'subpage' ? 'page' : 'block',
-      heading3Mode: args.h3 === 'subpage' ? 'page' : 'block',
-      heading4Mode: args.h4 === 'subpage' ? 'page' : 'block',
-    },
+    headingOptions(args),
     progress => progressLogger(progress, i18n),
   );
-  await writeBlob(outputPath, result.blob);
   const scanned = pdf.pages - pdf.textPages;
   if (scanned > 0 && !args.ocr && !args.json) {
     stderr.write(`${i18n.t('warn.pdfScanned', { count: scanned, file: basename(inputPath) })}\n`);
   }
-  printConvertResult(args.json, {
-    input: resolve(inputPath),
-    output: resolve(outputPath),
-    inputFormat: 'pdf',
-    outputFormat: 'elpx',
-    pageCount: result.pageCount,
-    blockCount: result.blockCount,
-    pdfPages: pdf.pages,
-    ocrPages: pdf.ocrPages,
-  }, i18n.t);
+  return { ...result, details: { pdfPages: pdf.pages, ocrPages: pdf.ocrPages } };
+}
+
+async function importLatex(args: ParsedArgs, inputPath: string, inputFile: File, i18n: CliTranslator): Promise<ImportedElpx> {
+  const result = await convertLatexToElpx(
+    inputFile,
+    headingOptions(args),
+    progress => progressLogger(progress, i18n),
+    diskAssetResolver(inputPath),
+  );
+  const { unrecognized, missingImages } = result;
+  if (unrecognized.length > 0 && !args.json) {
+    stderr.write(`${i18n.t('warn.latexUnrecognized', { file: basename(inputPath), list: unrecognized.join(', ') })}\n`);
+  }
+  if (missingImages.length > 0 && !args.json) {
+    stderr.write(`${i18n.t('warn.missingImages', { file: basename(inputPath), list: missingImages.join(', ') })}\n`);
+  }
+  return { ...result, details: { unrecognized, missingImages } };
+}
+
+/** Any input that is not an .elpx goes through one, whatever the output (ADR 0012). */
+async function importToElpx(
+  args: ParsedArgs,
+  inputFormat: Exclude<FileFormat, 'elpx'>,
+  inputPath: string,
+  inputFile: File,
+  i18n: CliTranslator,
+): Promise<ImportedElpx> {
+  const onProgress = (progress: ProgressLike) => progressLogger(progress, i18n);
+  switch (inputFormat) {
+    case 'elp':
+      return convertElpToElpx(inputFile, onProgress);
+    case 'docx':
+      return convertDocxToElpx(inputFile, headingOptions(args), onProgress);
+    case 'odt':
+      return convertOdtToElpx(inputFile, headingOptions(args), onProgress);
+    case 'markdown':
+      return convertMarkdownToElpx(inputFile, headingOptions(args), onProgress);
+    case 'html':
+      return convertHtmlToElpxProject(inputFile, headingOptions(args), onProgress, diskAssetResolver(inputPath));
+    case 'latex':
+    case 'lyx':
+      return importLatex(args, inputPath, inputFile, i18n);
+    case 'pdf':
+      return importPdf(args, inputPath, inputFile, i18n);
+  }
+}
+
+async function exportElpx(
+  elpx: File,
+  outputFormat: FileFormat,
+  outputPath: string,
+  options: { selectedPageIds?: string[]; includeImages: boolean; invented?: InventedTitles },
+  i18n: CliTranslator,
+): Promise<{ blob: Blob; pageCount: number }> {
+  const onProgress = (progress: ProgressLike) => progressLogger(progress, i18n);
+  const { selectedPageIds, includeImages, invented } = options;
+  if (outputFormat === 'docx') {
+    return convertElpxToDocx(elpx, { selectedPageIds, invented }, onProgress);
+  }
+  if (outputFormat === 'odt') {
+    return convertElpxToOdt(elpx, { selectedPageIds, invented }, onProgress);
+  }
+  if (outputFormat === 'markdown') {
+    return convertElpxToMarkdown(elpx, { includeImages, selectedPageIds, invented }, onProgress);
+  }
+  const html = await convertElpxToHtml(elpx, { selectedPageIds, invented, useRenderedPages: false }, onProgress);
+  const title = basename(outputPath);
+  const blob = await buildPdfBlobFromPrintableHtml(buildPrintableHtmlDocument(html.html, { title }), { title }, onProgress);
+  return { blob, pageCount: html.pageCount };
 }
 
 async function runConvert(args: ParsedArgs): Promise<void> {
@@ -934,285 +1021,39 @@ async function runConvert(args: ParsedArgs): Promise<void> {
   const outputPath = args.outputPath!;
   const inputFormat = await detectInputFormat(inputPath, i18n.t);
   const outputFormat = detectOutputFormat(outputPath, i18n.t);
+  if (!isSupportedConversion(inputFormat, outputFormat)) {
+    const key = inputFormat === outputFormat ? 'error.sameFormat' : 'error.unsupportedConversion';
+    throw new Error(i18n.t(key, { input: inputFormat, output: outputFormat }));
+  }
+  validateStructure({ h1: args.h1, h2: args.h2, h3: args.h3, h4: args.h4 }, i18n.t);
+
   const inputFile = await readInputFile(inputPath, buildMime(inputFormat));
-  if (inputFormat === 'elpx' && !args.json) {
+  const summary = { input: resolve(inputPath), output: resolve(outputPath), inputFormat, outputFormat };
+  let elpx = inputFile;
+  let imported: ImportedElpx | undefined;
+  if (inputFormat !== 'elpx') {
+    imported = await importToElpx(args, inputFormat, inputPath, inputFile, i18n);
+    if (outputFormat === 'elpx') {
+      await writeBlob(outputPath, imported.blob);
+      const { pageCount, blockCount, details } = imported;
+      printConvertResult(args.json, { ...summary, pageCount, blockCount, ...details }, i18n.t);
+      return;
+    }
+    elpx = new File([imported.blob], imported.filename, { type: buildMime('elpx') });
+  } else if (!args.json) {
     await warnIfNewerThanRuntime(inputFile, i18n.t);
   }
 
-  const selectedPageIds = inputFormat === 'elpx'
-    ? await loadSelectedPageIds(inputFile, args.pages, args.pageIds)
-    : [];
-
-  validateStructure({
-    h1: args.h1,
-    h2: args.h2,
-    h3: args.h3,
-    h4: args.h4,
-  }, i18n.t);
-
-  if (inputFormat === 'elpx' && outputFormat === 'docx') {
-    const result = await convertElpxToDocx(
-      inputFile,
-      selectedPageIds.length > 0 ? { selectedPageIds } : undefined,
-      progress => progressLogger(progress, i18n),
-    );
-    await writeBlob(outputPath, result.blob);
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: result.pageCount,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'elpx' && outputFormat === 'markdown') {
-    const result = await convertElpxToMarkdown(
-      inputFile,
-      {
-        includeImages: args.includeImages,
-        selectedPageIds: selectedPageIds.length > 0 ? selectedPageIds : undefined,
-      },
-      progress => progressLogger(progress, i18n),
-    );
-    await writeBlob(outputPath, result.blob);
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: result.pageCount,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'elpx' && outputFormat === 'pdf') {
-    const htmlResult = await convertElpxToHtml(
-      inputFile,
-      selectedPageIds.length > 0 ? { selectedPageIds, useRenderedPages: false } : { useRenderedPages: false },
-      progress => progressLogger(progress, i18n),
-    );
-    const blob = await buildPdfBlobFromPrintableHtml(
-      buildPrintableHtmlDocument(htmlResult.html, { title: basename(outputPath) }),
-      { title: basename(outputPath) },
-      progress => progressLogger(progress, i18n),
-    );
-    await writeBlob(outputPath, blob);
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: htmlResult.pageCount,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'docx' && outputFormat === 'elpx') {
-    const result = await convertDocxToElpx(
-      inputFile,
-      {
-        heading1Mode: args.h1 === 'resource-title' ? 'resource' : 'page',
-        heading2Mode: args.h2 === 'subpage' ? 'page' : 'block',
-        heading3Mode: args.h3 === 'subpage' ? 'page' : 'block',
-        heading4Mode: args.h4 === 'subpage' ? 'page' : 'block',
-      },
-      progress => progressLogger(progress, i18n),
-    );
-    await writeBlob(outputPath, result.blob);
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: result.pageCount,
-      blockCount: result.blockCount,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'markdown' && outputFormat === 'elpx') {
-    const result = await convertMarkdownToElpx(
-      inputFile,
-      {
-        heading1Mode: args.h1 === 'resource-title' ? 'resource' : 'page',
-        heading2Mode: args.h2 === 'subpage' ? 'page' : 'block',
-        heading3Mode: args.h3 === 'subpage' ? 'page' : 'block',
-        heading4Mode: args.h4 === 'subpage' ? 'page' : 'block',
-      },
-      progress => progressLogger(progress, i18n),
-    );
-    await writeBlob(outputPath, result.blob);
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: result.pageCount,
-      blockCount: result.blockCount,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'html' && outputFormat === 'elpx') {
-    const result = await convertHtmlToElpxProject(
-      inputFile,
-      {
-        heading1Mode: args.h1 === 'resource-title' ? 'resource' : 'page',
-        heading2Mode: args.h2 === 'subpage' ? 'page' : 'block',
-        heading3Mode: args.h3 === 'subpage' ? 'page' : 'block',
-        heading4Mode: args.h4 === 'subpage' ? 'page' : 'block',
-      },
-      progress => progressLogger(progress, i18n),
-      diskAssetResolver(inputPath),
-    );
-    await writeBlob(outputPath, result.blob);
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: result.pageCount,
-      blockCount: result.blockCount,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'pdf' && outputFormat === 'elpx') {
-    await convertPdfInput(args, inputPath, outputPath, inputFile, i18n);
-    return;
-  }
-
-  if ((inputFormat === 'latex' || inputFormat === 'lyx') && outputFormat === 'elpx') {
-    const result = await convertLatexToElpx(
-      inputFile,
-      {
-        heading1Mode: args.h1 === 'resource-title' ? 'resource' : 'page',
-        heading2Mode: args.h2 === 'subpage' ? 'page' : 'block',
-        heading3Mode: args.h3 === 'subpage' ? 'page' : 'block',
-        heading4Mode: args.h4 === 'subpage' ? 'page' : 'block',
-      },
-      progress => progressLogger(progress, i18n),
-      diskAssetResolver(inputPath),
-    );
-    await writeBlob(outputPath, result.blob);
-    if (result.unrecognized.length > 0 && !args.json) {
-      stderr.write(`${i18n.t('warn.latexUnrecognized', { file: basename(inputPath), list: result.unrecognized.join(', ') })}\n`);
-    }
-    if (result.missingImages.length > 0 && !args.json) {
-      stderr.write(`${i18n.t('warn.missingImages', { file: basename(inputPath), list: result.missingImages.join(', ') })}\n`);
-    }
-    printConvertResult(args.json, {
-      input: resolve(inputPath),
-      output: resolve(outputPath),
-      inputFormat,
-      outputFormat,
-      pageCount: result.pageCount,
-      blockCount: result.blockCount,
-      unrecognized: result.unrecognized,
-      missingImages: result.missingImages,
-    }, i18n.t);
-    return;
-  }
-
-  if (inputFormat === 'elp') {
-    const intermediate = await convertElpToElpx(
-      inputFile,
-      progress => progressLogger(progress, i18n),
-    );
-
-    if (outputFormat === 'elpx') {
-      await writeBlob(outputPath, intermediate.blob);
-      printConvertResult(args.json, {
-        input: resolve(inputPath),
-        output: resolve(outputPath),
-        inputFormat,
-        outputFormat,
-        pageCount: intermediate.pageCount,
-        blockCount: intermediate.blockCount,
-      }, i18n.t);
-      return;
-    }
-
-    const intermediateFile = new File(
-      [intermediate.blob],
-      intermediate.filename,
-      { type: buildMime('elpx') },
-    );
-    const elpxSelectedPageIds = await loadSelectedPageIds(intermediateFile, args.pages, args.pageIds);
-
-    if (outputFormat === 'markdown') {
-      const result = await convertElpxToMarkdown(
-        intermediateFile,
-        {
-          includeImages: args.includeImages,
-          selectedPageIds: elpxSelectedPageIds.length > 0 ? elpxSelectedPageIds : undefined,
-        },
-        progress => progressLogger(progress, i18n),
-      );
-      await writeBlob(outputPath, result.blob);
-      printConvertResult(args.json, {
-        input: resolve(inputPath),
-        output: resolve(outputPath),
-        inputFormat,
-        outputFormat,
-        pageCount: result.pageCount,
-      }, i18n.t);
-      return;
-    }
-
-    if (outputFormat === 'pdf') {
-      const htmlResult = await convertElpxToHtml(
-        intermediateFile,
-        elpxSelectedPageIds.length > 0 ? { selectedPageIds: elpxSelectedPageIds, useRenderedPages: false } : { useRenderedPages: false },
-        progress => progressLogger(progress, i18n),
-      );
-      const blob = await buildPdfBlobFromPrintableHtml(
-        buildPrintableHtmlDocument(htmlResult.html, { title: basename(outputPath) }),
-        { title: basename(outputPath) },
-        progress => progressLogger(progress, i18n),
-      );
-      await writeBlob(outputPath, blob);
-      printConvertResult(args.json, {
-        input: resolve(inputPath),
-        output: resolve(outputPath),
-        inputFormat,
-        outputFormat,
-        pageCount: htmlResult.pageCount,
-      }, i18n.t);
-      return;
-    }
-
-    if (outputFormat === 'docx') {
-      const htmlResult = await convertElpxToHtml(
-        intermediateFile,
-        elpxSelectedPageIds.length > 0 ? { selectedPageIds: elpxSelectedPageIds, useRenderedPages: true } : { useRenderedPages: true },
-        progress => progressLogger(progress, i18n),
-      );
-      const result = await convertHtmlToDocxResult(
-        htmlResult.html,
-        {
-          inputName: inputFile.name,
-          title: htmlResult.title,
-          language: htmlResult.language,
-          pageCount: htmlResult.pageCount,
-        },
-        progress => progressLogger(progress, i18n),
-      );
-      await writeBlob(outputPath, result.blob);
-      printConvertResult(args.json, {
-        input: resolve(inputPath),
-        output: resolve(outputPath),
-        inputFormat,
-        outputFormat,
-        pageCount: result.pageCount,
-      }, i18n.t);
-      return;
-    }
-  }
-
-  throw new Error(i18n.t('error.unsupportedConversion', { input: inputFormat, output: outputFormat }));
+  // In a .pdf, --pages has already chosen among the pages of the PDF itself.
+  const pageRefs = inputFormat === 'pdf' ? [] : args.pages;
+  const selectedPageIds = await loadSelectedPageIds(elpx, pageRefs, args.pageIds);
+  const { blob, pageCount } = await exportElpx(elpx, outputFormat, outputPath, {
+    selectedPageIds: selectedPageIds.length > 0 ? selectedPageIds : undefined,
+    includeImages: args.includeImages,
+    invented: imported?.invented,
+  }, i18n);
+  await writeBlob(outputPath, blob);
+  printConvertResult(args.json, { ...summary, pageCount, ...imported?.details }, i18n.t);
 }
 
 // Only newer projects are worth a warning: older ones convert fine, as every
@@ -1262,11 +1103,8 @@ function expandGlobs(paths: string[]): string[] {
 }
 
 function isSupportedConversion(inputFormat: FileFormat, outputFormat: FileFormat): boolean {
-  const exports: FileFormat[] = ['docx', 'markdown', 'pdf'];
-  if (inputFormat === 'elpx') return exports.includes(outputFormat);
-  if (inputFormat === 'elp') return outputFormat === 'elpx' || exports.includes(outputFormat);
-  if (inputFormat === 'docx' || inputFormat === 'markdown' || inputFormat === 'html' || inputFormat === 'latex' || inputFormat === 'lyx' || inputFormat === 'pdf') return outputFormat === 'elpx';
-  return false;
+  const outputs: FileFormat[] = ['elpx', 'docx', 'odt', 'markdown', 'pdf'];
+  return inputFormat !== outputFormat && outputs.includes(outputFormat);
 }
 
 function deriveOutputPath(inputPath: string, toFormat: string, outDir?: string): string {
@@ -1394,7 +1232,7 @@ async function main(): Promise<void> {
 await main().catch(error => {
   // A known failure is told in plain words; the technical detail, only on request.
   const known = (error as { code?: string } | null)?.code === 'EXECONVERT_PDF_LIBRARIES';
-  const message = known ? currentCliTranslator.t('error.pdfLibraries') : error instanceof Error ? error.message : String(error);
+  const message = known ? currentCliTranslator.t('error.pdfLibraries') : error instanceof OdtImportError ? currentCliTranslator.t(error.key) : error instanceof Error ? error.message : String(error);
   stderr.write(`${currentCliTranslator.t('error.prefix', { message })}\n`);
   const cause = (error as { cause?: unknown } | null)?.cause;
   if (known && process.env.EXECONVERT_DEBUG && cause) {

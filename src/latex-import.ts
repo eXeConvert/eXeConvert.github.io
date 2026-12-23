@@ -209,6 +209,7 @@ export async function convertLatexToElpx(
   const project = buildProjectFromHtml(html, file.name, options);
   if (converter.title && project.title === stemOf(file.name)) {
     project.title = converter.title;
+    project.untitled = false;
   }
   const result = await convertProjectToElpx(project, file.name, undefined, onProgress, { renderLatex: true });
   return { ...result, unrecognized: converter.unrecognized(), missingImages: converter.missingImages() };

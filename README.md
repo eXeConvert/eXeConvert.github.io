@@ -1,16 +1,18 @@
 # eXeConvert
 
-Conversor estático en navegador para transformar proyectos de eXeLearning y convertir entre `.elp`, `.elpx`, `.docx`, `.md` y `.pdf`, e importar `.html`, `.tex`, `.lyx` y `.pdf`, sin salir del navegador.
+Conversor estático en navegador para transformar proyectos de eXeLearning y convertir entre `.elp`, `.elpx`, `.docx`, `.odt`, `.md` y `.pdf`, e importar `.html`, `.tex` y `.lyx`, sin salir del navegador.
 
 ## Qué hace ahora
 
-- Lee directamente en el navegador archivos `.elp`, `.elpx`, `.docx`, `.md`, `.html`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, o proyecto LaTeX o LyX con sus imágenes).
+- Lee directamente en el navegador archivos `.elp`, `.elpx`, `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, o proyecto LaTeX o LyX con sus imágenes).
 - Convierte proyectos legacy `.elp` a `.elpx` usando el pipeline de importación/exportación de eXeLearning.
 - Analiza `content.xml` de proyectos `.elpx` modernos y permite seleccionar páginas antes de exportar.
 - Reconstruye una versión HTML estable del contenido para previsualización y exportación.
-- Exporta `.elpx` a `.docx`, `.md` o `.pdf`.
+- Exporta `.elpx` a `.docx`, `.odt`, `.md` o `.pdf`.
+- Convierte directamente cualquier formato de entrada a cualquiera de esos cuatro, sin guardar antes el `.elpx` ([ADR 0012](adr/0012-de-cualquier-formato-a-cualquier-otro.md)).
+- En los `.odt`, las fórmulas son fórmulas de LibreOffice, que se pueden editar, tanto al exportar como al importar ([ADR 0013](adr/0013-odt-con-las-formulas-en-starmath.md)).
 - En CLI y paquetes nativos, la exportación `.pdf` usa Puppeteer con navegador embebido y MathJax en SVG para mantener fórmulas vectoriales.
-- Importa `.docx`, `.md`, `.html`, `.tex`, `.lyx` y `.pdf` a `.elpx`.
+- Importa `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx` y `.pdf` a `.elpx`.
 - Al importar un PDF en la web se abre el conversor de [EdiMarkdown](https://edimarkdown.github.io/): se eligen las páginas, se quitan los encabezados y pies repetidos, se conservan las imágenes y, si hay páginas escaneadas, se puede aplicar OCR; una vista previa enseña el resultado antes de crear el proyecto. Se recupera el contenido (texto, títulos, listas, tablas con líneas, imágenes y notas al pie), no el diseño. Las notas quedan al final de la sección que las cita. El conversor (unos 34 MB) solo se descarga al abrir un PDF ([ADR 0007](adr/0007-importar-pdf-con-el-conversor-de-edimarkdown.md)). La versión de terminal usa el mismo conversor, con las opciones como parámetros: `--pages 1-3,5`, `--keep-headers`, `--no-images`, `--ocr` y `--ocr-lang spa|cat|eng|glg|eus`; los datos del idioma del OCR se descargan la primera vez ([ADR 0008](adr/0008-importar-pdf-tambien-en-la-version-de-terminal.md)).
 - Al importar HTML, desenvuelve los contenedores de la página (`div`, `section`, `main`…), descarta menús y scripts, y recoge las imágenes locales: las que están junto al `.html` en la CLI, o las que van dentro del `.zip`. La página que reúne el contenido anterior al primer encabezado toma el título de la página web. Los enlaces que no llevan a una dirección completa (otras páginas del sitio, anclas) se quitan y queda su texto. Recupera en LaTeX las fórmulas ya mostradas con MathJax 2 o 3, KaTeX o MathML.
 - Al importar LaTeX, las fórmulas pasan tal cual, porque eXeLearning las muestra con MathJax: `$...$`, `\[...\]` y los entornos `equation`, `align`, `gather`… se conservan editables. Se convierten secciones y capítulos en páginas e iDevices, listas, tablas, figuras con pie, teoremas declarados con `\newtheorem`, notas al pie, referencias cruzadas con su numeración, enlaces, código literal, acentos al estilo `\'a` y diapositivas de Beamer. Las macros propias (`\newcommand`, `\def`, `\DeclareMathOperator`) se expanden, y se leen los archivos de `\input`/`\include` y las imágenes de `\includegraphics`: desde la carpeta del `.tex` en la CLI, o desde un `.zip` con el proyecto completo (como el que descarga Overleaf). Lo que no tiene conversión conserva su texto y se avisa. Los recuadros pasan a bloque destacado de eXeLearning ([ADR 0009](adr/0009-recuadros-de-latex-como-bloque-destacado.md)).
@@ -85,6 +87,8 @@ npm run cli -- proyecto.elpx resumen.md --pages 1,2.1
 npm run cli -- pagina.html pagina.elpx --h1 resource-title --h2 subpage
 npm run cli -- apuntes.tex apuntes.elpx
 npm run cli -- apuntes.lyx apuntes.elpx
+npm run cli -- apuntes.lyx apuntes.pdf
+npm run cli -- examen.odt examen.elpx
 npm run cli -- proyecto-overleaf.zip apuntes.elpx
 npm run cli -- informe.pdf informe.elpx --pages 1-10 --ocr
 npm run cli -- inspect proyecto.elpx --json
@@ -96,7 +100,7 @@ Opciones principales:
 - `--json`: salida pensada para scripts.
 - `--pages 1,2.1`: exporta solo esas páginas de un `.elpx`.
 - `--page-id <id>` / `--page-ids a,b,c`: selección por IDs internos.
-- `--h1`, `--h2`, `--h3`, `--h4`: controlan cómo se interpreta la estructura al importar `.docx`, `.md`, `.html`, `.tex`, `.lyx` o `.pdf` a `.elpx`.
+- `--h1`, `--h2`, `--h3`, `--h4`: controlan cómo se interpreta la estructura al importar `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx` o `.pdf`. Si el resultado no es un `.elpx`, solo cambia el nivel de los títulos.
 - `--pages 1-3,5` (en un `.pdf`), `--keep-headers`, `--no-images`, `--ocr`, `--ocr-lang <código>`: opciones de la importación de PDF.
 
 Valores admitidos para la estructura de importación:
@@ -106,19 +110,9 @@ Valores admitidos para la estructura de importación:
 
 Estado actual de la CLI:
 
-- soportado: `.md/.txt -> .elpx`
-- soportado: `.docx -> .elpx`
-- soportado: `.html/.htm -> .elpx`
-- soportado: `.tex -> .elpx`
-- soportado: `.lyx -> .elpx`
-- soportado: `.zip -> .elpx` (página web, o proyecto LaTeX o LyX) y `.zip` de eXeLearning como `.elpx`
-- soportado: `.elpx -> .md`
-- soportado: `.elpx -> .docx`
-- soportado: `.elpx -> .pdf`
-- soportado: `.elp -> .elpx`
-- soportado: `.elp -> .md`
-- soportado: `.elp -> .docx`
-- soportado: `.elp -> .pdf`
+- entradas: `.elp`, `.elpx`, `.docx`, `.odt`, `.md`/`.txt`, `.html`/`.htm`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, proyecto LaTeX o LyX, o proyecto de eXeLearning)
+- salidas: `.elpx`, `.docx`, `.odt`, `.md` y `.pdf`
+- cualquier entrada se convierte a cualquier salida, salvo a su mismo formato
 
 ## Actualizaciones de la CLI
 
@@ -286,6 +280,8 @@ La idea es siempre la misma:
   La ruta PDF principal en Node/CLI usa HTML imprimible + MathJax SVG + Puppeteer; `pdfmake` queda como fallback del navegador web.
 - `src/legacy-elp.ts`: conversión de `.elp` legacy a `.elpx` mediante bundles de eXeLearning.
 - `src/docx-import.ts`: importación de `.docx` a `.elpx`.
+- `src/odt-import.ts` y `src/odt-export.ts`: importación y exportación de `.odt`.
+- `src/starmath.ts` y `src/mathml-latex.ts`: las fórmulas de LibreOffice, de MathML a StarMath y de MathML a LaTeX.
 - `src/markdown-import.ts` y `src/elpx-markdown.ts`: conversiones entre `.md` y `.elpx`.
 - `src/html-import.ts`: importación de `.html` (o `.zip` con una página web) a `.elpx`.
 - `src/latex-import.ts`: importación de `.tex` (o `.zip` con un proyecto LaTeX) a `.elpx`, sobre el parser de unified-latex.

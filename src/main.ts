@@ -8,9 +8,11 @@ import {
   convertElpxToHtml,
   inspectElpxPages,
   type ConvertProgress,
+  type ElpxExportOptions,
+  type ElpxHtmlResult,
   type ElpxPageInfo,
 } from './converter';
-import { convertDocxToElpx, type DocxImportProgress, type Heading1Mode, type HeadingMode } from './docx-import';
+import { convertDocxToElpx, type DocxImportProgress, type Heading1Mode, type HeadingMode, type InventedTitles } from './docx-import';
 import { convertElpxToMarkdown } from './elpx-markdown';
 import { convertHtmlToElpxProject, countSitePages } from './html-import';
 import { detectZipContentKind } from './import-files';
@@ -49,8 +51,8 @@ interface PendingSaveTarget {
   filename: string;
 }
 
-type InputKind = 'docx' | 'markdown' | 'html' | 'latex' | 'lyx' | 'pdf' | 'elpx' | 'elp';
-type ConversionKind = 'docx' | 'markdown' | 'elpx' | 'pdf';
+type InputKind = 'docx' | 'odt' | 'markdown' | 'html' | 'latex' | 'lyx' | 'pdf' | 'elpx' | 'elp';
+type ConversionKind = 'docx' | 'odt' | 'markdown' | 'elpx' | 'pdf';
 type OutputKind = ConversionKind;
 type MarkdownPreviewMode = 'formatted' | 'source';
 
@@ -150,7 +152,7 @@ app.innerHTML = `
       <h2>${t('panel.conversion')}</h2>
       <form id="conversion-form" class="form">
         <div id="drop-field" class="dropzone" tabindex="0" role="button" aria-describedby="drop-help">
-          <input id="file-input" type="file" accept=".elp,.elpx,.zip,.docx,.md,.markdown,.mdown,.txt,.html,.htm,.tex,.lyx,.pdf" hidden />
+          <input id="file-input" type="file" accept=".elp,.elpx,.zip,.docx,.odt,.md,.markdown,.mdown,.txt,.html,.htm,.tex,.lyx,.pdf" hidden />
           <p class="dropzone-title">${t('drop.title')}</p>
           <p id="drop-help" class="drop-help">
             ${t('drop.help')}
@@ -179,6 +181,10 @@ app.innerHTML = `
             <label id="output-option-docx" class="radio-row">
               <input type="radio" name="output-kind" value="docx" checked />
               <span>${t('output.docx')}</span>
+            </label>
+            <label id="output-option-odt" class="radio-row">
+              <input type="radio" name="output-kind" value="odt" />
+              <span>${t('output.odt')}</span>
             </label>
             <label id="output-option-markdown" class="radio-row">
               <input type="radio" name="output-kind" value="markdown" />
@@ -372,6 +378,10 @@ const detectedField = document.querySelector<HTMLDivElement>('#detected-field')!
 const detectedHelp = document.querySelector<HTMLParagraphElement>('#detected-help')!;
 const outputField = document.querySelector<HTMLDivElement>('#output-field')!;
 const outputOptionElpx = document.querySelector<HTMLLabelElement>('#output-option-elpx')!;
+const outputOptionDocx = document.querySelector<HTMLLabelElement>('#output-option-docx')!;
+const outputOptionOdt = document.querySelector<HTMLLabelElement>('#output-option-odt')!;
+const outputOptionMarkdown = document.querySelector<HTMLLabelElement>('#output-option-markdown')!;
+const outputOptionPdf = document.querySelector<HTMLLabelElement>('#output-option-pdf')!;
 const pageSelectionField = document.querySelector<HTMLDivElement>('#page-selection-field')!;
 const pageSelectionList = document.querySelector<HTMLDivElement>('#page-selection-list')!;
 const pageSelectionHelp = document.querySelector<HTMLParagraphElement>('#page-selection-help')!;
@@ -449,9 +459,9 @@ let pdfResult: PdfImportResult | null = null;
 
 class PdfCancelledError extends Error {}
 
-const IMPORT_KINDS: ReadonlySet<InputKind> = new Set(['docx', 'markdown', 'html', 'latex', 'lyx', 'pdf']);
+const IMPORT_KINDS: ReadonlySet<InputKind> = new Set(['docx', 'odt', 'markdown', 'html', 'latex', 'lyx', 'pdf']);
 
-function isImportKind(kind: InputKind | null): kind is 'docx' | 'markdown' | 'html' | 'latex' | 'lyx' | 'pdf' {
+function isImportKind(kind: InputKind | null): kind is 'docx' | 'odt' | 'markdown' | 'html' | 'latex' | 'lyx' | 'pdf' {
   return kind !== null && IMPORT_KINDS.has(kind);
 }
 let cachedElpxHtml: CachedElpxHtml | null = null;
@@ -720,17 +730,19 @@ form.addEventListener('submit', async event => {
       const sourceName =
         selectedKind === 'docx'
           ? t('source.docxImport')
-          : selectedKind === 'markdown'
-            ? t('source.mdImport')
-            : selectedKind === 'html'
-              ? t('source.htmlImport')
-              : selectedKind === 'latex'
-                ? t('source.latexImport')
-                : selectedKind === 'lyx'
-                  ? t('source.lyxImport')
-                  : selectedKind === 'pdf'
-                    ? t('source.pdfImport')
-                    : t('source.elpImport');
+          : selectedKind === 'odt'
+            ? t('source.odtImport')
+            : selectedKind === 'markdown'
+              ? t('source.mdImport')
+              : selectedKind === 'html'
+                ? t('source.htmlImport')
+                : selectedKind === 'latex'
+                  ? t('source.latexImport')
+                  : selectedKind === 'lyx'
+                    ? t('source.lyxImport')
+                    : selectedKind === 'pdf'
+                      ? t('source.pdfImport')
+                      : t('source.elpImport');
       setStatus(
         savedWithDialog
           ? t('done.import.withDialog', {
@@ -752,7 +764,9 @@ form.addEventListener('submit', async event => {
         ? t('format.markdown')
         : preparedConversion.kind === 'pdf'
           ? t('format.pdf')
-          : t('format.docx');
+          : preparedConversion.kind === 'odt'
+            ? t('format.odt')
+            : t('format.docx');
     setStatus(
       savedWithDialog
         ? t('done.export.withDialog', {
@@ -860,6 +874,10 @@ function detectInputKind(filename: string): InputKind | null {
     return 'docx';
   }
 
+  if (lowerName.endsWith('.odt')) {
+    return 'odt';
+  }
+
   if (lowerName.endsWith('.md') || lowerName.endsWith('.markdown') || lowerName.endsWith('.mdown') || lowerName.endsWith('.txt')) {
     return 'markdown';
   }
@@ -889,12 +907,13 @@ function detectInputKind(filename: string): InputKind | null {
 
 function applyDetectedOptions(kind: InputKind): void {
   detectedField.hidden = false;
-  outputField.hidden = kind !== 'elpx' && kind !== 'elp';
+  outputField.hidden = false;
   pageSelectionField.hidden = kind !== 'elpx';
   structureField.hidden = kind === 'elpx' || kind === 'elp';
   legacySaveField.hidden = true;
 
-  if (kind === 'elp') {
+  // An .elpx is what an import is for; the other formats are there to be chosen.
+  if (kind !== 'elpx') {
     const elpxRadio = Array.from(outputRadioElements).find(radio => radio.value === 'elpx');
     if (elpxRadio) {
       elpxRadio.checked = true;
@@ -934,39 +953,46 @@ function syncDetectedMessage(): void {
 
   detectedField.hidden = false;
   const hasPreparedCurrentConversion = hasCurrentPreparedConversion();
+  const target = t(`target.${getSelectedOutputKind()}`);
 
   if (selectedKind === 'docx') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.docxToElpxDone' : 'detected.docxToElpx');
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.docxToElpxDone' : 'detected.docxToElpx', { target });
     setStatus(t('status.docxDetected'));
     return;
   }
 
+  if (selectedKind === 'odt') {
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.odtToElpxDone' : 'detected.odtToElpx', { target });
+    setStatus(t('status.odtDetected'));
+    return;
+  }
+
   if (selectedKind === 'markdown') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.mdToElpxDone' : 'detected.mdToElpx');
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.mdToElpxDone' : 'detected.mdToElpx', { target });
     setStatus(t('status.mdDetected'));
     return;
   }
 
   if (selectedKind === 'html') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.htmlToElpxDone' : 'detected.htmlToElpx');
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.htmlToElpxDone' : 'detected.htmlToElpx', { target });
     setStatus(detectedSitePages > 1 ? t('status.siteDetected', { count: detectedSitePages }) : t('status.htmlDetected'));
     return;
   }
 
   if (selectedKind === 'pdf') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.pdfToElpxDone' : 'detected.pdfToElpx');
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.pdfToElpxDone' : 'detected.pdfToElpx', { target });
     setStatus(t('status.pdfDetected'));
     return;
   }
 
   if (selectedKind === 'latex') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.latexToElpxDone' : 'detected.latexToElpx');
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.latexToElpxDone' : 'detected.latexToElpx', { target });
     setStatus(t('status.latexDetected'));
     return;
   }
 
   if (selectedKind === 'lyx') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.lyxToElpxDone' : 'detected.lyxToElpx');
+    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.lyxToElpxDone' : 'detected.lyxToElpx', { target });
     setStatus(t('status.lyxDetected'));
     return;
   }
@@ -980,7 +1006,9 @@ function syncDetectedMessage(): void {
           ? t(hasPreparedCurrentConversion ? 'detected.elpToMdDone' : 'detected.elpToMd')
           : outputKind === 'pdf'
             ? t(hasPreparedCurrentConversion ? 'detected.elpToPdfDone' : 'detected.elpToPdf')
-            : t(hasPreparedCurrentConversion ? 'detected.elpToDocxDone' : 'detected.elpToDocx');
+            : outputKind === 'odt'
+              ? t(hasPreparedCurrentConversion ? 'detected.elpToOdtDone' : 'detected.elpToOdt')
+              : t(hasPreparedCurrentConversion ? 'detected.elpToDocxDone' : 'detected.elpToDocx');
     setStatus(t('status.elpDetected'));
     return;
   }
@@ -991,7 +1019,9 @@ function syncDetectedMessage(): void {
       ? t(hasPreparedCurrentConversion ? 'detected.elpxToMdDone' : 'detected.elpxToMd')
       : outputKind === 'pdf'
         ? t(hasPreparedCurrentConversion ? 'detected.elpxToPdfDone' : 'detected.elpxToPdf')
-        : t(hasPreparedCurrentConversion ? 'detected.elpxToDocxDone' : 'detected.elpxToDocx');
+        : outputKind === 'odt'
+          ? t(hasPreparedCurrentConversion ? 'detected.elpxToOdtDone' : 'detected.elpxToOdt')
+          : t(hasPreparedCurrentConversion ? 'detected.elpxToDocxDone' : 'detected.elpxToDocx');
   setStatus(t('status.elpxDetected'));
 }
 
@@ -1025,8 +1055,14 @@ function syncStructureControls(): void {
 }
 
 function syncOutputControls(): void {
-  outputOptionElpx.hidden = true;
-  if (selectedKind !== 'elp' && getSelectedOutputKind() === 'elpx') {
+  // The format of the input is not among the outputs. For an .elp, the .elpx is
+  // made as soon as it is opened and has a button of its own.
+  outputOptionElpx.hidden = !isImportKind(selectedKind);
+  outputOptionDocx.hidden = selectedKind === 'docx';
+  outputOptionOdt.hidden = selectedKind === 'odt';
+  outputOptionMarkdown.hidden = selectedKind === 'markdown';
+  outputOptionPdf.hidden = selectedKind === 'pdf';
+  if (selectedKind === 'elpx' && getSelectedOutputKind() === 'elpx') {
     const docxRadio = Array.from(outputRadioElements).find(radio => radio.value === 'docx');
     if (docxRadio) {
       docxRadio.checked = true;
@@ -1040,18 +1076,19 @@ function syncOutputControls(): void {
     (selectedKind === 'elp' && outputKind !== 'elpx')
   );
 
-  const showMarkdownOptions =
-    (selectedKind === 'elpx' || selectedKind === 'elp') && outputKind === 'markdown';
-  markdownImagesField.hidden = !showMarkdownOptions;
+  markdownImagesField.hidden = outputKind !== 'markdown';
 }
 
-function getSelectedElpxOutputKind(): 'docx' | 'markdown' | 'pdf' {
+function getSelectedElpxOutputKind(): 'docx' | 'odt' | 'markdown' | 'pdf' {
   const checked = Array.from(outputRadioElements).find(radio => radio.checked);
   if (checked?.value === 'markdown') {
     return 'markdown';
   }
   if (checked?.value === 'pdf') {
     return 'pdf';
+  }
+  if (checked?.value === 'odt') {
+    return 'odt';
   }
   return 'docx';
 }
@@ -1066,6 +1103,9 @@ function getSelectedOutputKind(): OutputKind {
   }
   if (checked?.value === 'elpx') {
     return 'elpx';
+  }
+  if (checked?.value === 'odt') {
+    return 'odt';
   }
   return 'docx';
 }
@@ -1179,7 +1219,7 @@ async function prepareSaveTarget(options: {
   inputFilename: string;
   description: string;
   mime: string;
-  extension: '.docx' | '.elpx' | '.md' | '.pdf';
+  extension: '.docx' | '.elpx' | '.md' | '.odt' | '.pdf';
 }): Promise<PendingSaveTarget | null> {
   const filePickerWindow = window as FilePickerWindow;
 
@@ -1235,7 +1275,7 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-function toOutputFilename(inputFilename: string, extension: '.docx' | '.elpx' | '.md' | '.pdf'): string {
+function toOutputFilename(inputFilename: string, extension: '.docx' | '.elpx' | '.md' | '.odt' | '.pdf'): string {
   const stem = inputFilename.replace(/\.[^.]+$/, '') || 'document';
   return `${stem}${extension}`;
 }
@@ -1256,6 +1296,7 @@ function syncActionButtons(): void {
       ((selectedKind === 'elpx' && outputKind !== 'elpx') ||
         (selectedKind === 'elp' && outputKind !== 'elpx') ||
         selectedKind === 'docx' ||
+        selectedKind === 'odt' ||
         selectedKind === 'markdown' ||
         selectedKind === 'html' ||
         selectedKind === 'latex' ||
@@ -1292,11 +1333,11 @@ function getSaveButtonLabel(): string {
     if (preparedConversion.kind === 'pdf') {
       return t('button.savePdf');
     }
-    return t('button.saveDocx');
+    return t(preparedConversion.kind === 'odt' ? 'button.saveOdt' : 'button.saveDocx');
   }
 
   const outputKind = getSelectedOutputKind();
-  if (isImportKind(selectedKind) || (selectedKind === 'elp' && outputKind === 'elpx')) {
+  if (outputKind === 'elpx') {
     return t('button.saveElpx');
   }
   if (outputKind === 'markdown') {
@@ -1304,6 +1345,9 @@ function getSaveButtonLabel(): string {
   }
   if (outputKind === 'pdf') {
     return t('button.savePdf');
+  }
+  if (outputKind === 'odt') {
+    return t('button.saveOdt');
   }
   if (outputKind === 'docx') {
     return t('button.saveDocx');
@@ -1493,6 +1537,13 @@ function computeElpxHtmlSignature(file: File, kind: InputKind, mode: 'rendered' 
   return [filePart, kind, 'html-base', mode, pagesPart].join('::');
 }
 
+function readElpxHtml(file: File, options: ElpxExportOptions): Promise<ElpxHtmlResult> {
+  return convertElpxToHtml(file, options, progress => {
+    updateProgress(progress);
+    setStatus(toLocalizedProgressMessage(progress));
+  });
+}
+
 async function getCachedElpxHtml(
   file: File,
   kind: 'elpx' | 'elp',
@@ -1510,14 +1561,7 @@ async function getCachedElpxHtml(
       ? new File([intermediateElpx.blob], intermediateElpx.filename, { type: 'application/zip' })
       : file;
 
-  const result = await convertElpxToHtml(
-    sourceFile,
-    { selectedPageIds, useRenderedPages: mode === 'rendered' },
-    progress => {
-      updateProgress(progress);
-      setStatus(toLocalizedProgressMessage(progress));
-    },
-  );
+  const result = await readElpxHtml(sourceFile, { selectedPageIds, useRenderedPages: mode === 'rendered' });
 
   cachedElpxHtml = {
     signature,
@@ -1550,6 +1594,13 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
     let importResult;
     if (kind === 'docx') {
       importResult = await convertDocxToElpx(file, getHeadingOptions(), onImportProgress);
+    } else if (kind === 'odt') {
+      const { convertOdtToElpx, OdtImportError } = await import('./odt-import');
+      try {
+        importResult = await convertOdtToElpx(file, getHeadingOptions(), onImportProgress);
+      } catch (error) {
+        throw error instanceof OdtImportError ? new Error(t(error.key)) : error;
+      }
     } else if (kind === 'html') {
       importResult = await convertHtmlToElpxProject(file, getHeadingOptions(), onImportProgress);
     } else if (kind === 'latex' || kind === 'lyx') {
@@ -1574,6 +1625,16 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       importResult = await convertPdfResultToElpx(pdfResult, file.name, getHeadingOptions(), onImportProgress);
     } else {
       importResult = await convertMarkdownToElpx(file, getHeadingOptions(), onImportProgress);
+    }
+
+    const outputKind = getSelectedOutputKind();
+    if (outputKind !== 'elpx') {
+      const elpxFile = new File([importResult.blob], importResult.filename, { type: 'application/zip' });
+      const { invented } = importResult;
+      const exported = await exportElpxFile(file, elpxFile, outputKind, signature, { invented }, mode =>
+        readElpxHtml(elpxFile, { invented, useRenderedPages: mode === 'rendered' }),
+      );
+      return { ...exported, notice };
     }
 
     setStatus(t('status.generatingElpxPreview'));
@@ -1643,78 +1704,30 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
     }
 
     const elpxFile = new File([intermediateElpx.blob], intermediateElpx.filename, { type: 'application/zip' });
-    if (outputKind === 'markdown') {
-      const result = await convertElpxToMarkdown(
-        elpxFile,
-        { includeImages: markdownImages.checked, selectedPageIds },
-        progress => {
-          updateProgress(progress);
-          setStatus(toLocalizedProgressMessage(progress));
-        },
-      );
-
-      return {
-        signature,
-        kind: 'markdown',
-        blob: result.blob,
-        filename: result.filename,
-        pageCount: result.pageCount,
-        previewType: 'markdown',
-        previewContent: await result.blob.text(),
-        intermediateElpx,
-      };
-    }
-
-    if (outputKind === 'pdf') {
-      const result = await getCachedElpxHtml(file, 'elp', selectedPageIds, 'static', intermediateElpx);
-      const printableHtml = buildPrintableHtmlDocument(result.html, {
-        title: toOutputFilename(file.name, '.pdf'),
-      });
-
-      return {
-        signature,
-        kind: 'pdf',
-        blob: null,
-        filename: toOutputFilename(file.name, '.pdf'),
-        pageCount: result.pageCount,
-        previewType: 'html',
-        previewContent: printableHtml,
-        intermediateElpx,
-      };
-    }
-
-    const htmlResult = await getCachedElpxHtml(file, 'elp', selectedPageIds, 'rendered', intermediateElpx);
-    const result = await convertHtmlToDocxResult(
-      htmlResult.html,
-      {
-        inputName: file.name,
-        title: htmlResult.title,
-        language: htmlResult.language,
-        pageCount: htmlResult.pageCount,
-      },
-      progress => {
-        updateProgress(progress);
-        setStatus(toLocalizedProgressMessage(progress));
-      },
+    const exported = await exportElpxFile(file, elpxFile, outputKind, signature, { selectedPageIds }, mode =>
+      getCachedElpxHtml(file, 'elp', selectedPageIds, mode, intermediateElpx),
     );
-
-    return {
-      signature,
-      kind: 'docx',
-      blob: result.blob,
-      filename: result.filename,
-      pageCount: result.pageCount,
-      previewType: 'html',
-      previewContent: result.previewHtml,
-      intermediateElpx,
-    };
+    return { ...exported, intermediateElpx };
   }
 
-  const outputKind = getSelectedElpxOutputKind();
+  return exportElpxFile(file, file, getSelectedElpxOutputKind(), signature, { selectedPageIds }, mode =>
+    getCachedElpxHtml(file, 'elpx', selectedPageIds, mode),
+  );
+}
+
+/** From an .elpx, the user's own or the one made on the way from another format, to a document. */
+async function exportElpxFile(
+  file: File,
+  elpxFile: File,
+  outputKind: 'docx' | 'odt' | 'markdown' | 'pdf',
+  signature: string,
+  options: { selectedPageIds?: string[]; invented?: InventedTitles },
+  readHtml: (mode: 'rendered' | 'static') => Promise<ElpxHtmlResult>,
+): Promise<PreparedConversion> {
   if (outputKind === 'markdown') {
     const result = await convertElpxToMarkdown(
-      file,
-      { includeImages: markdownImages.checked, selectedPageIds },
+      elpxFile,
+      { includeImages: markdownImages.checked, ...options },
       progress => {
         updateProgress(progress);
         setStatus(toLocalizedProgressMessage(progress));
@@ -1733,7 +1746,7 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
   }
 
   if (outputKind === 'pdf') {
-    const result = await getCachedElpxHtml(file, 'elpx', selectedPageIds, 'static');
+    const result = await readHtml('static');
     const printableHtml = buildPrintableHtmlDocument(result.html, {
       title: toOutputFilename(file.name, '.pdf'),
     });
@@ -1749,7 +1762,27 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
     };
   }
 
-  const htmlResult = await getCachedElpxHtml(file, 'elpx', selectedPageIds, 'rendered');
+  if (outputKind === 'odt') {
+    // The formulas have to arrive as LaTeX, not drawn by the exported pages.
+    const source = await readHtml('static');
+    const { convertHtmlToOdtResult } = await import('./odt-export');
+    const result = convertHtmlToOdtResult(source, file.name, progress => {
+      updateProgress(progress);
+      setStatus(toLocalizedProgressMessage(progress));
+    });
+
+    return {
+      signature,
+      kind: 'odt',
+      blob: result.blob,
+      filename: result.filename,
+      pageCount: result.pageCount,
+      previewType: 'html',
+      previewContent: result.previewHtml,
+    };
+  }
+
+  const htmlResult = await readHtml('rendered');
   const result = await convertHtmlToDocxResult(
     htmlResult.html,
     {
@@ -2224,6 +2257,15 @@ async function prepareSaveTargetForKind(inputFilename: string, kind: ConversionK
       description: t('save.type.pdf'),
       mime: 'application/pdf',
       extension: '.pdf',
+    });
+  }
+
+  if (kind === 'odt') {
+    return prepareSaveTarget({
+      inputFilename,
+      description: t('save.type.odt'),
+      mime: 'application/vnd.oasis.opendocument.text',
+      extension: '.odt',
     });
   }
 

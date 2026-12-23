@@ -27,6 +27,7 @@ const messages = {
     unknown: 'No se reconoce el tipo de instalación. Descarga el paquete adecuado desde {url}',
     apply: 'Instala el archivo descargado con el instalador del sistema. La instalación actual sigue disponible.',
     appimage: 'Da permiso de ejecución al archivo descargado y úsalo en lugar del AppImage anterior.',
+    publishing: 'La versión {latest} se está publicando y npm todavía no la ofrece. Vuelve a probar dentro de unos minutos.',
     missing: 'La versión {latest} aún no tiene un paquete para {kind}/{platform}/{arch}. Consulta {url}',
     network: 'No se han podido comprobar las actualizaciones: {message}',
     help: 'Comprueba o descarga actualizaciones de eXeConvert',
@@ -41,6 +42,7 @@ const messages = {
     unknown: 'No es reconeix el tipus d’instal·lació. Descarrega el paquet adequat des de {url}',
     apply: 'Instal·la el fitxer descarregat amb l’instal·lador del sistema. La instal·lació actual continua disponible.',
     appimage: 'Dona permís d’execució al fitxer descarregat i fes-lo servir en lloc de l’AppImage anterior.',
+    publishing: 'La versió {latest} s’està publicant i npm encara no l’ofereix. Torna-ho a provar d’aquí a uns minuts.',
     missing: 'La versió {latest} encara no té cap paquet per a {kind}/{platform}/{arch}. Consulta {url}',
     network: 'No s’han pogut comprovar les actualitzacions: {message}',
     help: 'Comprova o descarrega actualitzacions d’eXeConvert',
@@ -55,6 +57,7 @@ const messages = {
     unknown: 'Unrecognized installation type. Download the appropriate package from {url}',
     apply: 'Install the downloaded file using the system installer. Your current installation remains available.',
     appimage: 'Make the downloaded file executable and use it in place of the previous AppImage.',
+    publishing: 'Version {latest} is being published and npm does not offer it yet. Try again in a few minutes.',
     missing: 'Release {latest} does not have a package for {kind}/{platform}/{arch} yet. See {url}',
     network: 'Could not check for updates: {message}',
     help: 'Check for or download eXeConvert updates',
@@ -216,11 +219,23 @@ export function runNpm(args: string[], capture: boolean, cwd?: string): Promise<
       cwd, shell: process.platform === 'win32', stdio: capture ? ['ignore', 'pipe', 'pipe'] : ['inherit', 'pipe', 'pipe'],
     });
     let output = '';
+    let errors = '';
     child.stdout?.on('data', chunk => { if (capture) output += chunk; else process.stderr.write(chunk); });
-    child.stderr?.on('data', chunk => { if (!capture) process.stderr.write(chunk); });
+    child.stderr?.on('data', chunk => { errors += chunk; if (!capture) process.stderr.write(chunk); });
     child.on('error', fail);
-    child.on('exit', code => code === 0 ? done(output.trim()) : fail(new Error(`npm exited with code ${code}`)));
+    child.on('exit', code => code === 0 ? done(output.trim()) : fail(Object.assign(new Error(`npm exited with code ${code}`), { npmErrors: errors })));
   });
+}
+
+// The release is announced on GitHub some minutes before npm finishes
+// processing the package. npm then answers E404 or nothing to `view`, and
+// ETARGET to `install`; any other failure is not about that.
+export function notOnNpmYet(error: unknown): boolean {
+  return /\b(?:E404|ETARGET)\b/.test(String((error as { npmErrors?: string } | null)?.npmErrors ?? ''));
+}
+export async function offeredByNpm(version: string, runner = runNpm): Promise<boolean> {
+  try { return (await runner(['view', `execonvert@${stableVersion(version)}`, 'version'], true)) !== ''; }
+  catch (error) { return !notOnNpmYet(error); }
 }
 
 export async function installNpm(version: string, root: string, runner = runNpm): Promise<void> {
@@ -256,9 +271,13 @@ export async function runUpdate(options: { current: string; locale: Locale; chec
     result.action = 'manual';
     emit(updateText(locale, installation.kind, { url: release.html_url }));
   } else if (installation.kind === 'npm') {
-    await installNpm(latest, installation.root);
-    result.action = 'installed';
-    emit(updateText(locale, 'installed', { latest }));
+    let offered = await offeredByNpm(latest);
+    if (offered) {
+      try { await installNpm(latest, installation.root); }
+      catch (error) { if (!notOnNpmYet(error)) throw error; offered = false; }
+    }
+    result.action = offered ? 'installed' : 'publishing';
+    emit(updateText(locale, offered ? 'installed' : 'publishing', { latest }));
   } else {
     const asset = selectAsset(release, installation);
     if (!asset) throw new Error(updateText(locale, 'missing', { latest, ...installation, url: release.html_url }));

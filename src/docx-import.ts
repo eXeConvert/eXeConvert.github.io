@@ -21,6 +21,15 @@ export interface ImportToElpxResult {
   blockCount: number;
   previewHtml: string;
   previewPages: Record<string, string>;
+  /** Titles the importer made up, for an export that has to leave them out (ADR 0012). */
+  invented?: InventedTitles;
+}
+
+export interface InventedTitles {
+  /** The project is named after the file. */
+  project: boolean;
+  /** Ids of the pages and blocks called «Página 1» or «Contenido» for want of a heading. */
+  ids: ReadonlySet<string>;
 }
 
 export type HeadingMode = 'block' | 'page';
@@ -35,6 +44,8 @@ export interface DocxImportOptions {
 
 export interface ImportedProject {
   title: string;
+  /** The document has no title of its own and takes the name of the file. */
+  untitled?: boolean;
   subtitle: string;
   pages: ImportedPage[];
 }
@@ -46,10 +57,15 @@ export interface ImportedPage {
   level: 1 | 2 | 3 | 4;
   parentIndex: number | null;
   blocks: ImportedBlock[];
+  /** There was no heading for it: the title is a stopgap. */
+  untitled?: boolean;
 }
 
 export interface ImportedBlock {
+  id?: string;
   title: string;
+  /** There was no heading for it: the title is a stopgap. */
+  untitled?: boolean;
   html: string;
 }
 
@@ -131,6 +147,15 @@ export async function convertProjectToElpx(
     previewPages['index.html']
       ? previewPages['index.html']
       : '<!doctype html><html lang="es"><body><p>Sin contenido para previsualizar.</p></body></html>';
+  const inventedIds = new Set<string>();
+  for (const page of project.pages) {
+    page.id ||= createPageId();
+    if (page.untitled) inventedIds.add(page.id);
+    for (const block of page.blocks) {
+      block.id ||= createBlockId();
+      if (block.untitled) inventedIds.add(block.id);
+    }
+  }
   const elpxData = buildElpxFromTemplate(template, project);
 
   onProgress?.({ phase: 'pack', message: 'Generando el archivo .elpx...', messageKey: 'progress.packElpx' });
@@ -144,6 +169,7 @@ export async function convertProjectToElpx(
     blockCount: project.pages.reduce((count, page) => count + page.blocks.length, 0),
     previewHtml,
     previewPages,
+    invented: { project: Boolean(project.untitled), ids: inventedIds },
   };
 }
 
@@ -301,13 +327,14 @@ export function buildProjectFromHtml(
       title: stemFromFilename(filename) || 'Página 1',
       level: 1,
       parentIndex: null,
-      blocks: [{ title: 'Contenido', html: '<p>Documento importado sin encabezados detectados.</p>' }],
+      untitled: true,
+      blocks: [{ title: 'Contenido', untitled: true, html: '<p>Documento importado sin encabezados detectados.</p>' }],
     });
   }
 
   for (const page of pages) {
     if (page.blocks.length === 0) {
-      page.blocks.push({ title: 'Contenido', html: '<p></p>' });
+      page.blocks.push({ title: 'Contenido', untitled: true, html: '<p></p>' });
       continue;
     }
 
@@ -320,6 +347,7 @@ export function buildProjectFromHtml(
 
   return {
     title: resourceTitle || stemFromFilename(filename) || 'Documento importado',
+    untitled: !resourceTitle,
     subtitle: '',
     pages,
   };
@@ -450,7 +478,9 @@ function ensurePage(pages: ImportedPage[], currentPage: ImportedPage | null, unt
     return currentPage;
   }
 
-  return createPage(pages, (pages.length === 0 && untitledPageTitle) || `Página ${pages.length + 1}`, 1, null);
+  const page = createPage(pages, (pages.length === 0 && untitledPageTitle) || `Página ${pages.length + 1}`, 1, null);
+  page.untitled = true;
+  return page;
 }
 
 function createPage(
@@ -469,7 +499,7 @@ function ensureBlock(page: ImportedPage, currentBlock: ImportedBlock | null): Im
     return currentBlock;
   }
 
-  const block: ImportedBlock = { title: 'Contenido', html: '' };
+  const block: ImportedBlock = { title: 'Contenido', untitled: true, html: '' };
   page.blocks.push(block);
   return block;
 }
@@ -524,8 +554,6 @@ function normalizeImportedNode(node: Node): string {
     case 'thead':
     case 'tbody':
     case 'tr':
-    case 'th':
-    case 'td':
     case 'strong':
     case 'em':
     case 'u':
@@ -539,6 +567,15 @@ function normalizeImportedNode(node: Node): string {
     case 'h5':
     case 'h6':
       return wrapTag(tag, normalizedChildren);
+    case 'th':
+    case 'td': {
+      const spans = ['colspan', 'rowspan']
+        .map(name => [name, Number.parseInt(node.getAttribute(name) || '', 10)] as const)
+        .filter(([, count]) => count > 1)
+        .map(([name, count]) => ` ${name}="${count}"`)
+        .join('');
+      return `<${tag}${spans}>${normalizedChildren}</${tag}>`;
+    }
     case 'br':
       return '<br />';
     case 'a': {
@@ -896,7 +933,7 @@ function generateNavStructurePropertyEntry(key: string, value: string): string {
 }
 
 function generateOdePagStructureXml(block: ImportedBlock, pageId: string, order: number): string {
-  const blockId = createBlockId();
+  const blockId = block.id || createBlockId();
   const ideviceId = createIdeviceId();
   const blockName = block.title || 'Contenido';
   const html = block.html || '<p></p>';
