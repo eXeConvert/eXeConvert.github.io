@@ -9,6 +9,16 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+### Cambiado
+- Portada de la web más sencilla: una sola zona para abrir el archivo, el
+  formato de salida en botones con su icono, las opciones de páginas plegadas y
+  un único botón cada vez, «Convertir» (antes «Previsualizar») y después
+  «Guardar».
+- Infografía con textos más cortos y letra más grande.
+
+### Añadido
+- Imagen para redes, que sale también al compartir el enlace de la web.
+
 ## [0.11.0] - 2026-12-23
 
 ### Añadido

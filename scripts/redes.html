@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+  Origen de app/public/redes.png (1200 × 630), la imagen para redes y la que sale
+  al compartir el enlace. Para rehacerla, desde la raíz del repositorio:
+  python3 -m http.server 8772 y, con Playwright o Chrome, una captura de
+  http://localhost:8772/scripts/redes.html a ese tamaño.
+-->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>eXeConvert · imagen para redes</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        width: 1200px; height: 630px; overflow: hidden; position: relative;
+        padding: 44px 56px 0; color: #2f5d2f;
+        font-family: "Liberation Sans", Arial, sans-serif;
+        background: radial-gradient(circle at 88% 8%, #dcebd0 0, transparent 420px), linear-gradient(#f8fbf6, #eff5ea);
+      }
+      header { display: flex; align-items: center; gap: 24px; }
+      header img { width: 92px; height: 92px; }
+      h1 { font-size: 92px; line-height: 1; letter-spacing: -0.045em; }
+      .lema { margin-top: 16px; font-size: 35px; color: #4c5a4c; }
+      .paso { display: grid; grid-template-columns: 1fr 104px 1fr; align-items: center; margin-top: 30px; }
+      .grupo { height: 284px; padding: 20px; border: 3px solid #bfd0b7; border-radius: 28px; background: #fff; display: grid; gap: 12px; }
+      .entrada { grid-template-columns: repeat(3, 1fr); }
+      .salida { grid-template-columns: repeat(6, 1fr); border-color: #5f9b3d; }
+      .salida > * { grid-column: span 2; }
+      .salida > :nth-child(n + 4) { grid-column: span 3; }
+      .grupo span { display: grid; place-items: center; border-radius: 14px; background: #e9f3e3; font: 700 32px "Liberation Mono", monospace; letter-spacing: -0.04em; }
+      .salida span { background: linear-gradient(#69a746, #4e8332); color: #fff; }
+      .flecha { justify-self: center; width: 72px; height: 72px; }
+      footer { position: absolute; left: 56px; right: 56px; bottom: 30px; display: flex; justify-content: space-between; align-items: baseline; }
+      .web { font-size: 34px; font-weight: 700; }
+      .firma { font-size: 18px; color: #66736a; }
+    </style>
+  </head>
+  <body>
+    <header><img src="../app/public/favicon.svg" alt="" /><h1>eXeConvert</h1></header>
+    <p class="lema">De cualquiera de estos formatos a cualquiera de estos otros</p>
+    <div class="paso">
+      <div class="grupo entrada">
+        <span>.elpx</span><span>.elp</span><span>.docx</span>
+        <span>.odt</span><span>.pdf</span><span>.md</span>
+        <span>.html</span><span>.tex</span><span>.lyx</span>
+      </div>
+      <svg class="flecha" viewBox="0 0 24 24" fill="none" stroke="#5f9b3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17M13 5l7 7-7 7" /></svg>
+      <div class="grupo salida"><span>.elpx</span><span>.docx</span><span>.odt</span><span>.pdf</span><span>.md</span></div>
+    </div>
+    <footer><p class="web">execonvert.github.io</p><p class="firma">@jjdeharo · CC BY-SA 4.0</p></footer>
+  </body>
+</html>

@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>eXeConvert</title>
+    <meta name="description" content="Convierte documentos entre eXeLearning, Word, LibreOffice, PDF, Markdown, HTML, LaTeX y LyX, sin subir archivos." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="eXeConvert" />
+    <meta property="og:title" content="eXeConvert · Formatos" />
+    <meta property="og:description" content="Convierte documentos entre eXeLearning, Word, LibreOffice, PDF, Markdown, HTML, LaTeX y LyX, sin subir archivos." />
+    <meta property="og:url" content="https://execonvert.github.io/info/" />
+    <meta property="og:image" content="https://execonvert.github.io/redes.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="eXeConvert: de .elp, .elpx, .docx, .odt, .md, .html, .tex, .lyx o .pdf a .elpx, .docx, .odt, .md o .pdf" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script src="../theme.js"></script>
     <style>
       /* La captura PNG lleva .theme-light: sale en claro aunque la pantalla no. */
@@ -160,7 +171,7 @@
       .subtitle {
         margin: 14px 0 0;
         max-width: 54rem;
-        font-size: clamp(1.1rem, 2vw, 1.55rem);
+        font-size: clamp(1.25rem, 2.4vw, 1.9rem);
         line-height: 1.35;
         color: var(--muted);
       }
@@ -168,14 +179,13 @@
       .layout {
         position: relative;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 340px minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) 330px minmax(0, 1fr);
         grid-template-rows: auto 1fr;
-        column-gap: 92px;
+        column-gap: 78px;
         row-gap: 12px;
       }
 
       .lane-title.left-title { grid-column: 1; grid-row: 1; }
-      .lane-title.right-title { grid-column: 3; grid-row: 1; }
       .lane.left { grid-column: 1; grid-row: 2; }
       .center { grid-column: 2; grid-row: 2; }
       .lane.right { grid-column: 3; grid-row: 2; }
@@ -201,7 +211,7 @@
 
       .lane-title {
         margin: 0;
-        font-size: 1rem;
+        font-size: 1.3rem;
         font-weight: 800;
         letter-spacing: 0.16em;
         text-transform: uppercase;
@@ -210,8 +220,8 @@
 
       .card {
         position: relative;
-        min-height: 108px;
-        padding: 16px 20px 16px 92px;
+        min-height: 100px;
+        padding: 14px 16px 14px 96px;
         border: 2px solid var(--line);
         border-radius: 26px;
         background: var(--panel);
@@ -222,26 +232,27 @@
       }
 
       .card h2 {
-        margin: 0 0 6px;
-        font-size: 1.36rem;
+        margin: 0 0 7px;
+        font-size: 1.75rem;
         line-height: 1.05;
         color: var(--brand-dark);
       }
 
       .card p {
         margin: 0;
-        font-size: 0.94rem;
-        line-height: 1.3;
+        font-size: 1.22rem;
+        line-height: 1.2;
+        text-wrap: balance;
         color: var(--muted);
       }
 
       .format-icon {
         position: absolute;
-        left: 18px;
+        left: 17px;
         top: 50%;
         transform: translateY(-50%);
-        width: 56px;
-        height: 56px;
+        width: 64px;
+        height: 64px;
         display: grid;
         place-items: center;
         border-radius: 16px;
@@ -306,7 +317,7 @@
 
       .center .brand {
         margin: 0;
-        font-size: 3.1rem;
+        font-size: 2.6rem;
         line-height: 0.95;
         font-weight: 800;
         letter-spacing: -0.05em;
@@ -315,9 +326,10 @@
 
       .center p {
         margin: 0;
-        font-size: 1.05rem;
-        line-height: 1.4;
+        font-size: 1.35rem;
+        line-height: 1.35;
         text-align: center;
+        text-wrap: balance;
         color: rgba(255, 255, 255, 0.92);
       }
 
@@ -329,11 +341,11 @@
       }
 
       .disclaimer {
-        margin-bottom: 14px;
-        font-size: 0.9rem;
+        margin-bottom: 18px;
+        font-size: 1.1rem;
         line-height: 1.4;
         color: var(--muted);
-        max-width: 720px;
+        max-width: 860px;
         margin-left: auto;
         margin-right: auto;
         padding: 0 20px;
@@ -350,13 +362,13 @@
       .url a {
         color: var(--brand-dark);
         text-decoration: none;
-        font-size: 1.15rem;
+        font-size: 1.6rem;
         font-weight: 700;
       }
 
       .attribution {
         margin-top: 22px;
-        font-size: 0.8rem;
+        font-size: 0.92rem;
         line-height: 1.4;
         color: var(--muted);
         opacity: 0.8;
@@ -380,8 +392,7 @@
         .center { grid-row: 1; grid-column: 1; width: 100%; max-width: 440px; margin: 0 auto 22px; }
         .lane-title.left-title { grid-row: 2; grid-column: 1; }
         .lane.left { grid-row: 3; grid-column: 1; margin-bottom: 22px; }
-        .lane-title.right-title { grid-row: 4; grid-column: 1; }
-        .lane.right { grid-row: 5; grid-column: 1; }
+        .lane.right { grid-row: 4; grid-column: 1; }
       }
 
       @media (max-width: 640px) {
@@ -423,6 +434,10 @@
           height: 34px;
           flex-basis: 34px;
         }
+
+        .url a {
+          font-size: 1.15rem;
+        }
       }
     </style>
   </head>
@@ -444,12 +459,11 @@
         <button type="button" id="theme-toggle" class="theme-toggle" data-theme-toggle title="Modo claro u oscuro" aria-label="Modo claro u oscuro">
           <svg viewBox="0 0 24 24" aria-hidden="true"></svg>
         </button>
-        <p class="subtitle" id="info-subtitle">Convierte proyectos de eXeLearning en el navegador.</p>
+        <p class="subtitle" id="info-subtitle">De cualquiera de estos formatos a cualquiera de estos otros.</p>
       </header>
 
       <section class="layout" id="info-layout" aria-label="Qué hace eXeConvert">
         <h2 class="lane-title left-title" id="info-input-title">Entrada</h2>
-        <h2 class="lane-title right-title" id="info-output-title">Salida</h2>
         <svg class="connectors" aria-hidden="true"></svg>
 
         <section class="lane left">
@@ -458,7 +472,7 @@
               <img src="./elpx-icon.png" alt="" />
             </div>
             <h2><code>.elpx</code></h2>
-            <p id="info-elpx-input">Proyecto de eXeLearning que se exporta a Word, LibreOffice, Markdown o PDF.</p>
+            <p id="info-elpx-input">Proyecto de eXeLearning</p>
           </article>
 
 
@@ -467,7 +481,7 @@
               <img src="./exe-old.png" alt="" />
             </div>
             <h2><code>.elp</code></h2>
-            <p id="info-elp-input">Proyectos de la versión 2 que se migran al formato actual.</p>
+            <p id="info-elp-input">eXeLearning 2, el antiguo</p>
           </article>
 
           <article class="card">
@@ -475,7 +489,7 @@
               <img src="./docx.svg" alt="" />
             </div>
             <h2><code>.docx</code></h2>
-            <p id="info-docx-input">Documento Word que se importa como proyecto editable.</p>
+            <p id="info-docx-input">Documento Word</p>
           </article>
 
           <article class="card">
@@ -483,7 +497,7 @@
               <img src="./odt.svg" alt="" />
             </div>
             <h2><code>.odt</code></h2>
-            <p id="info-odt-input">Documento LibreOffice, con sus fórmulas editables.</p>
+            <p id="info-odt-input">Documento LibreOffice</p>
           </article>
 
           <article class="card">
@@ -491,7 +505,7 @@
               <img src="./markdown.svg" alt="" />
             </div>
             <h2><code>.md</code></h2>
-            <p id="info-md-input">Markdown que se importa como proyecto <code>.elpx</code>.</p>
+            <p id="info-md-input">Texto en Markdown</p>
           </article>
 
           <article class="card">
@@ -499,7 +513,7 @@
               <img src="./html.svg" alt="" />
             </div>
             <h2><code>.html</code></h2>
-            <p id="info-html-input">Página web, o <code>.zip</code> con la página o el sitio entero, que se importa como proyecto <code>.elpx</code>.</p>
+            <p id="info-html-input">Página web o sitio entero</p>
           </article>
 
           <article class="card">
@@ -507,7 +521,7 @@
               <img src="./tex.svg" alt="" />
             </div>
             <h2><code>.tex</code> · <code>.lyx</code></h2>
-            <p id="info-tex-input">Documento LaTeX o LyX, o <code>.zip</code> con sus imágenes, con las fórmulas intactas.</p>
+            <p id="info-tex-input">Documento LaTeX o LyX</p>
           </article>
 
           <article class="card">
@@ -515,7 +529,7 @@
               <img src="./pdf.svg" alt="" />
             </div>
             <h2><code>.pdf</code></h2>
-            <p id="info-pdf-input">PDF del que se recupera el contenido, con OCR para las páginas escaneadas.</p>
+            <p id="info-pdf-input">PDF, también escaneado</p>
           </article>
         </section>
 
@@ -524,17 +538,18 @@
             <img class="brand-icon" src="./execonvert-icon.svg" alt="" />
             <h2 class="brand">eXeConvert</h2>
           </div>
-          <p id="info-center-line-1">Todo en local, sin subir archivos.</p>
-          <p id="info-center-line-2">Convierte, guarda y sigue trabajando desde un único formato central.</p>
+          <p id="info-center-line-1">Conversión directa, en la web o en la terminal.</p>
+          <p id="info-center-line-2">Todo en local, sin subir archivos.</p>
         </section>
 
         <section class="lane right">
+          <h2 class="lane-title" id="info-output-title">Salida</h2>
           <article class="card">
             <div class="format-icon elpx" aria-hidden="true">
               <img src="./elpx-icon.png" alt="" />
             </div>
             <h2><code>.elpx</code></h2>
-            <p id="info-elpx-output">Proyecto de eXeLearning listo para abrir y seguir editando.</p>
+            <p id="info-elpx-output">Proyecto de eXeLearning</p>
           </article>
 
 
@@ -543,7 +558,7 @@
               <img src="./docx.svg" alt="" />
             </div>
             <h2><code>.docx</code></h2>
-            <p id="info-docx-output">Documento Word, con las fórmulas editables.</p>
+            <p id="info-docx-output">Word, con fórmulas editables</p>
           </article>
 
           <article class="card">
@@ -551,7 +566,7 @@
               <img src="./odt.svg" alt="" />
             </div>
             <h2><code>.odt</code></h2>
-            <p id="info-odt-output">Documento LibreOffice, con las fórmulas editables.</p>
+            <p id="info-odt-output">LibreOffice, con fórmulas editables</p>
           </article>
 
           <article class="card">
@@ -559,7 +574,7 @@
               <img src="./markdown.svg" alt="" />
             </div>
             <h2><code>.md</code></h2>
-            <p id="info-md-output">Texto en Markdown, con las fórmulas en LaTeX.</p>
+            <p id="info-md-output">Texto en Markdown</p>
           </article>
 
           <article class="card">
@@ -567,7 +582,7 @@
               <img src="./pdf.svg" alt="" />
             </div>
             <h2><code>.pdf</code></h2>
-            <p id="info-pdf-output">Documento PDF para imprimir o compartir.</p>
+            <p id="info-pdf-output">Para imprimir o compartir</p>
           </article>
         </section>
       </section>
@@ -590,25 +605,25 @@
       const SUPPORTED_LOCALES = ["es", "ca", "en"];
       const infoTranslations = {
         es: {
-          subtitle: "Convierte proyectos de eXeLearning en el navegador.",
+          subtitle: "De cualquiera de estos formatos a cualquiera de estos otros.",
           layoutAria: "Qué hace eXeConvert",
           inputTitle: "Entrada",
           outputTitle: "Salida",
-          elpxInput: "Proyecto de eXeLearning que se exporta a Word, LibreOffice, Markdown o PDF.",
-          elpInput: "Proyectos de la versión 2 que se migran al formato actual.",
-          docxInput: "Documento Word que se importa como proyecto editable.",
-          odtInput: "Documento LibreOffice, con sus fórmulas editables.",
-          mdInput: "Markdown que se importa como proyecto <code>.elpx</code>.",
-          htmlInput: "Página web, o <code>.zip</code> con la página o el sitio entero, que se importa como proyecto <code>.elpx</code>.",
-          texInput: "Documento LaTeX o LyX, o <code>.zip</code> con sus imágenes, con las fórmulas intactas.",
-          pdfInput: "PDF del que se recupera el contenido, con OCR para las páginas escaneadas.",
-          centerLine1: "Todo en local, sin subir archivos.",
-          centerLine2: "Convierte, guarda y sigue trabajando desde un único formato central.",
-          docxOutput: "Documento Word, con las fórmulas editables.",
-          odtOutput: "Documento LibreOffice, con las fórmulas editables.",
-          mdOutput: "Texto en Markdown, con las fórmulas en LaTeX.",
-          elpxOutput: "Proyecto de eXeLearning listo para abrir y seguir editando.",
-          pdfOutput: "Documento PDF para imprimir o compartir.",
+          elpxInput: "Proyecto de eXeLearning",
+          elpInput: "eXeLearning 2, el antiguo",
+          docxInput: "Documento Word",
+          odtInput: "Documento LibreOffice",
+          mdInput: "Texto en Markdown",
+          htmlInput: "Página web o sitio entero",
+          texInput: "Documento LaTeX o LyX",
+          pdfInput: "PDF, también escaneado",
+          centerLine1: "Conversión directa, en la web o en la terminal.",
+          centerLine2: "Todo en local, sin subir archivos.",
+          docxOutput: "Word, con fórmulas editables",
+          odtOutput: "LibreOffice, con fórmulas editables",
+          mdOutput: "Texto en Markdown",
+          elpxOutput: "Proyecto de eXeLearning",
+          pdfOutput: "Para imprimir o compartir",
           disclaimer:
             "La interactividad de iDevices no se puede exportar debido a las limitaciones técnicas de los formatos de destino (Word, LibreOffice, PDF y Markdown).",
           attribution:
@@ -622,25 +637,25 @@
           publicUrlAria: "URL pública"
         },
         ca: {
-          subtitle: "Converteix projectes d'eXeLearning al navegador.",
+          subtitle: "De qualsevol d'aquests formats a qualsevol d'aquests altres.",
           layoutAria: "Què fa eXeConvert",
           inputTitle: "Entrada",
           outputTitle: "Sortida",
-          elpxInput: "Projecte d'eXeLearning que s'exporta a Word, LibreOffice, Markdown o PDF.",
-          elpInput: "Projectes de la versió 2 que es migren al format actual.",
-          docxInput: "Document Word que s'importa com a projecte editable.",
-          odtInput: "Document LibreOffice, amb les fórmules editables.",
-          mdInput: "Markdown que s'importa com a projecte <code>.elpx</code>.",
-          htmlInput: "Pàgina web, o <code>.zip</code> amb la pàgina o el lloc sencer, que s'importa com a projecte <code>.elpx</code>.",
-          texInput: "Document LaTeX o LyX, o <code>.zip</code> amb les imatges, amb les fórmules intactes.",
-          pdfInput: "PDF del qual es recupera el contingut, amb OCR per a les pàgines escanejades.",
-          centerLine1: "Tot en local, sense pujar fitxers.",
-          centerLine2: "Converteix, desa i continua treballant des d'un únic format central.",
-          docxOutput: "Document Word, amb les fórmules editables.",
-          odtOutput: "Document LibreOffice, amb les fórmules editables.",
-          mdOutput: "Text en Markdown, amb les fórmules en LaTeX.",
-          elpxOutput: "Projecte d'eXeLearning a punt per obrir i continuar editant.",
-          pdfOutput: "Document PDF per imprimir o compartir.",
+          elpxInput: "Projecte d'eXeLearning",
+          elpInput: "eXeLearning 2, l'antic",
+          docxInput: "Document Word",
+          odtInput: "Document LibreOffice",
+          mdInput: "Text en Markdown",
+          htmlInput: "Pàgina web o lloc sencer",
+          texInput: "Document LaTeX o LyX",
+          pdfInput: "PDF, també escanejat",
+          centerLine1: "Conversió directa, al web o a la terminal.",
+          centerLine2: "Tot en local, sense pujar fitxers.",
+          docxOutput: "Word, amb fórmules editables",
+          odtOutput: "LibreOffice, amb fórmules editables",
+          mdOutput: "Text en Markdown",
+          elpxOutput: "Projecte d'eXeLearning",
+          pdfOutput: "Per imprimir o compartir",
           disclaimer:
             "La interactivitat dels iDevices no es pot exportar a causa de les limitacions tècniques dels formats de destinació (Word, LibreOffice, PDF i Markdown).",
           attribution:
@@ -654,25 +669,25 @@
           publicUrlAria: "URL pública"
         },
         en: {
-          subtitle: "Convert eXeLearning projects in the browser.",
+          subtitle: "From any of these formats to any of these others.",
           layoutAria: "What eXeConvert does",
           inputTitle: "Input",
           outputTitle: "Output",
-          elpxInput: "eXeLearning project exported to Word, LibreOffice, Markdown, or PDF.",
-          elpInput: "Version 2 projects migrated to the current format.",
-          docxInput: "Word document imported as an editable project.",
-          odtInput: "LibreOffice document, with its formulas editable.",
-          mdInput: "Markdown imported as an <code>.elpx</code> project.",
-          htmlInput: "Web page, or a <code>.zip</code> with the page or the whole site, imported as an <code>.elpx</code> project.",
-          texInput: "LaTeX or LyX document, or a <code>.zip</code> with its images, with formulas intact.",
-          pdfInput: "PDF whose content is recovered, with OCR for scanned pages.",
-          centerLine1: "Everything stays local, with no uploads.",
-          centerLine2: "Convert, save, and keep working from a single central format.",
-          docxOutput: "Word document, with editable formulas.",
-          odtOutput: "LibreOffice document, with editable formulas.",
-          mdOutput: "Markdown text, with formulas in LaTeX.",
-          elpxOutput: "eXeLearning project ready to open and keep editing.",
-          pdfOutput: "PDF document to print or share.",
+          elpxInput: "eXeLearning project",
+          elpInput: "The old eXeLearning 2",
+          docxInput: "Word document",
+          odtInput: "LibreOffice document",
+          mdInput: "Markdown text",
+          htmlInput: "Web page or whole site",
+          texInput: "LaTeX or LyX document",
+          pdfInput: "PDF, scanned ones too",
+          centerLine1: "Direct conversion, on the web or in the terminal.",
+          centerLine2: "Everything stays local, with no uploads.",
+          docxOutput: "Word, with editable formulas",
+          odtOutput: "LibreOffice, with editable formulas",
+          mdOutput: "Markdown text",
+          elpxOutput: "eXeLearning project",
+          pdfOutput: "To print or share",
           disclaimer:
             "iDevice interactivity cannot be exported because of the technical limitations of the target formats (Word, LibreOffice, PDF, and Markdown).",
           attribution:
@@ -721,17 +736,17 @@
         document.getElementById("info-elp-input").textContent = copy.elpInput;
         document.getElementById("info-docx-input").textContent = copy.docxInput;
         document.getElementById("info-odt-input").textContent = copy.odtInput;
-        document.getElementById("info-md-input").innerHTML = copy.mdInput;
-        document.getElementById("info-html-input").innerHTML = copy.htmlInput;
-        document.getElementById("info-tex-input").innerHTML = copy.texInput;
+        document.getElementById("info-md-input").textContent = copy.mdInput;
+        document.getElementById("info-html-input").textContent = copy.htmlInput;
+        document.getElementById("info-tex-input").textContent = copy.texInput;
         document.getElementById("info-pdf-input").textContent = copy.pdfInput;
         document.getElementById("info-center-line-1").textContent = copy.centerLine1;
         document.getElementById("info-center-line-2").textContent = copy.centerLine2;
-        document.getElementById("info-docx-output").innerHTML = copy.docxOutput;
+        document.getElementById("info-docx-output").textContent = copy.docxOutput;
         document.getElementById("info-odt-output").textContent = copy.odtOutput;
-        document.getElementById("info-md-output").innerHTML = copy.mdOutput;
-        document.getElementById("info-elpx-output").innerHTML = copy.elpxOutput;
-        document.getElementById("info-pdf-output").innerHTML = copy.pdfOutput;
+        document.getElementById("info-md-output").textContent = copy.mdOutput;
+        document.getElementById("info-elpx-output").textContent = copy.elpxOutput;
+        document.getElementById("info-pdf-output").textContent = copy.pdfOutput;
         document.getElementById("info-disclaimer").textContent = copy.disclaimer;
         document.getElementById("info-attribution").textContent = copy.attribution;
         document.getElementById("info-url-label").setAttribute("aria-label", copy.publicUrlAria);

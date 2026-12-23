@@ -104,7 +104,7 @@ code {
 
 .hero-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
 }
@@ -139,13 +139,6 @@ code {
   min-width: 0;
 }
 
-.eyebrow {
-  margin: 0 0 4px;
-  font-size: 0.84rem;
-  color: var(--brand-dark);
-  font-weight: 700;
-}
-
 h1 {
   margin: 0;
   font-family: "Gill Sans", "Trebuchet MS", sans-serif;
@@ -167,47 +160,6 @@ h2 {
   line-height: 1.25;
   color: var(--muted);
   font-weight: 700;
-}
-
-.lede {
-  margin: 14px 0 0;
-  line-height: 1.5;
-  color: var(--muted);
-  font-size: 1rem;
-}
-
-.hero-links {
-  margin: 10px 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-
-.hero-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--muted) 35%, transparent);
-  text-underline-offset: 0.18em;
-  font-size: 0.9rem;
-  font-weight: 500;
-  transition:
-    color 120ms ease,
-    text-decoration-color 120ms ease;
-}
-
-.hero-link-icon {
-  font-size: 1rem;
-  flex: 0 0 auto;
-}
-
-.hero-links a:hover,
-.hero-links a:focus-visible {
-  color: var(--brand-dark);
-  text-decoration-color: color-mix(in srgb, var(--brand-dark) 65%, transparent);
-  outline: none;
 }
 
 .locale-picker {
@@ -263,15 +215,173 @@ h2 {
 
 .dropzone {
   display: grid;
-  gap: 10px;
-  padding: 18px;
+  justify-items: center;
+  gap: 14px;
+  padding: clamp(24px, 5vw, 44px) 20px;
+  text-align: center;
   border: 2px dashed var(--line-strong);
   border-radius: 14px;
   background:
     linear-gradient(180deg, rgba(95, 155, 61, 0.04) 0%, rgba(95, 155, 61, 0.01) 100%),
     var(--field-glass);
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease, padding 260ms ease;
+}
+
+.dropzone .dropzone-icon {
+  font-size: 3.4rem;
+  color: var(--accent);
+}
+
+.dropzone-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--brand-dark);
+  overflow-wrap: anywhere;
+}
+
+.dropzone #pick-button {
+  padding: 14px 26px;
+  font-size: 1.1rem;
+}
+
+.drop-help {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.drop-help p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.format-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.drop-private {
+  color: var(--brand-dark);
+  font-weight: 700;
+}
+
+/* Con un archivo abierto: una barra con su nombre. */
+.dropzone.has-file {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: start;
+  padding: 12px 16px;
+  border-style: solid;
+  text-align: left;
+}
+
+.dropzone.has-file .drop-help {
+  display: none;
+}
+
+.dropzone.has-file .dropzone-icon {
+  font-size: 1.9rem;
+}
+
+.dropzone.has-file .dropzone-title {
+  font-size: 1.1rem;
+}
+
+.dropzone.has-file #pick-button {
+  padding: 9px 14px;
+  font-size: 0.95rem;
+  color: var(--brand-dark);
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+}
+
+.dropzone.has-file #pick-button:hover {
+  background: var(--panel-soft);
+  transform: none;
+}
+
+.format-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.format-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 8px 12px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.format-tile input {
+  position: absolute;
+  opacity: 0;
+}
+
+/* Los iconos están hechos para fondo claro. */
+.format-tile img {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.format-tile-extension {
+  font-size: 0.88rem !important;
+  font-weight: 400;
+  color: var(--muted) !important;
+}
+
+.format-tile:hover {
+  border-color: var(--line-hover);
+  background: var(--panel-soft);
+}
+
+.format-tile:has(:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.format-tile:has(:focus-visible) {
+  box-shadow: 0 0 0 3px rgba(95, 155, 61, 0.3);
+}
+
+.more-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 28px;
+  margin: 4px 0;
+}
+
+.more-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand-dark);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.more-links a:hover span:last-child,
+.more-links a:focus-visible span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
 .dropzone:hover,
@@ -283,20 +393,6 @@ h2 {
     var(--field-glass);
   box-shadow: 0 0 0 4px rgba(95, 155, 61, 0.08);
   outline: none;
-}
-
-.dropzone-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--brand-dark);
-}
-
-.dropzone-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
 }
 
 .material-symbols-rounded {
@@ -326,6 +422,56 @@ h2 {
   background: var(--field-glass);
 }
 
+details.field {
+  display: block;
+  interpolate-size: allow-keywords;
+}
+
+details.field > :not(summary) {
+  margin-top: 10px;
+}
+
+details.field summary {
+  cursor: pointer;
+  color: var(--brand-dark);
+  font-size: 0.96rem;
+}
+
+details.field::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 240ms ease, content-visibility 240ms allow-discrete;
+}
+
+details.field[open]::details-content {
+  height: auto;
+}
+
+/* Lo que aparece al abrir un archivo o al convertirlo, sin salto brusco. */
+.form > :not(.dropzone),
+.preview-field {
+  animation: appear 260ms ease;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropzone,
+  details.field::details-content {
+    transition: none;
+  }
+
+  .form > :not(.dropzone),
+  .preview-field {
+    animation: none;
+  }
+}
+
 .field span {
   font-size: 0.96rem;
   color: var(--brand-dark);
@@ -336,18 +482,6 @@ h2 {
   font-size: 0.9rem;
   line-height: 1.45;
   color: var(--muted);
-}
-
-.drop-help,
-.picked-file {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.picked-file {
-  min-height: 1.5em;
-  font-weight: 700;
-  color: var(--ink);
 }
 
 .checkbox-row {
@@ -385,23 +519,6 @@ select {
 select:disabled {
   background: var(--field-disabled);
   color: var(--muted-soft);
-}
-
-.radio-group {
-  display: grid;
-  gap: 10px;
-}
-
-.radio-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 400;
-  color: var(--ink);
-}
-
-.radio-row input[type='radio'] {
-  margin: 0;
 }
 
 .mapping-table {
@@ -472,6 +589,7 @@ select:disabled {
 
 .preview-field {
   position: relative;
+  margin-top: 16px;
   gap: 10px;
 }
 
@@ -611,14 +729,6 @@ select:disabled {
   gap: 12px;
 }
 
-.actions-help {
-  margin: -4px 0 0;
-  font-size: 0.92rem;
-  line-height: 1.45;
-  color: var(--brand-dark);
-  font-weight: 700;
-}
-
 button {
   border: 0;
   border-radius: 12px;
@@ -688,6 +798,10 @@ button:disabled {
   align-items: flex-start;
   gap: 12px;
   margin-top: 18px;
+}
+
+.status-shell:not(:has(> :not([hidden]))) {
+  display: none;
 }
 
 .status-spinner {
@@ -864,7 +978,24 @@ button:disabled {
   }
 
   .hero-top {
-    flex-direction: column;
+    flex-wrap: wrap;
+  }
+
+  .dropzone.has-file {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .dropzone.has-file #pick-button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+
+  .format-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actions button {
+    flex: 1 1 100%;
   }
 
   .brand-mark {
@@ -873,20 +1004,8 @@ button:disabled {
     flex-basis: 50px;
   }
 
-  .locale-picker {
-    margin-top: 10px;
-  }
-
   input[type='file'] {
     padding: 14px;
-  }
-}
-
-@media (min-width: 900px) {
-  .lede {
-    max-width: none;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 }
 

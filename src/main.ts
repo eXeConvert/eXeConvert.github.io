@@ -109,6 +109,11 @@ if (!document.querySelector(`link[href="${materialSymbolsHref}"]`)) {
   document.head.append(materialSymbolsLink);
 }
 
+// On a phone nothing can be dropped.
+const emptyDropTitle = t(window.matchMedia('(hover: none)').matches ? 'drop.titleTouch' : 'drop.title');
+
+const INPUT_EXTENSIONS = ['.elpx', '.elp', '.docx', '.odt', '.pdf', '.md', '.html', '.tex', '.lyx'];
+
 app.innerHTML = `
   <main class="shell">
     <section class="hero" aria-label="${escapeAttribute(t('app.heroAria'))}">
@@ -133,69 +138,61 @@ app.innerHTML = `
           </button>
         </div>
       </div>
-      <p class="lede">
-        ${t('app.lede')}
-      </p>
-      <p class="hero-links">
-        <a href="./info/index.html?lang=${locale}" target="_blank" rel="noopener">
-          <span class="material-symbols-rounded hero-link-icon" aria-hidden="true">image</span>
-          <span>${t('app.infographicLink')}</span>
-        </a>
-        <a href="./info/cli.html?lang=${locale}" target="_blank" rel="noopener">
-          <span class="material-symbols-rounded hero-link-icon" aria-hidden="true">terminal</span>
-          <span>${t('app.cliLink')} · ${t('app.cliLinkHelp')}</span>
-        </a>
-      </p>
     </section>
 
     <section class="panel">
-      <h2>${t('panel.conversion')}</h2>
       <form id="conversion-form" class="form">
         <div id="drop-field" class="dropzone" tabindex="0" role="button" aria-describedby="drop-help">
           <input id="file-input" type="file" accept=".elp,.elpx,.zip,.docx,.odt,.md,.markdown,.mdown,.txt,.html,.htm,.tex,.lyx,.pdf" hidden />
-          <p class="dropzone-title">${t('drop.title')}</p>
-          <p id="drop-help" class="drop-help">
-            ${t('drop.help')}
-          </p>
-          <div class="dropzone-actions">
-            <button id="pick-button" type="button">
-              <span class="material-symbols-rounded" aria-hidden="true">upload_file</span>
-              <span class="btn-label">${t('button.openFile')}</span>
-            </button>
-            <span id="file-name" class="picked-file">${t('file.none')}</span>
+          <span class="material-symbols-rounded dropzone-icon" aria-hidden="true">upload_file</span>
+          <p id="file-name" class="dropzone-title">${emptyDropTitle}</p>
+          <button id="pick-button" type="button">
+            <span class="btn-label">${t('button.openFile')}</span>
+          </button>
+          <div id="drop-help" class="drop-help">
+            <p class="format-list">${INPUT_EXTENSIONS.map(extension => `<code>${extension}</code>`).join(' ')}</p>
+            <p>${t('drop.help')}</p>
+            <p class="drop-private">${t('drop.private')}</p>
           </div>
-        </div>
-
-        <div id="detected-field" class="field" hidden>
-          <span>${t('detected.title')}</span>
-          <p id="detected-help" class="field-help"></p>
         </div>
 
         <div id="output-field" class="field" hidden>
           <span>${t('output.title')}</span>
-          <div class="radio-group" role="radiogroup" aria-label="${escapeAttribute(t('output.aria'))}">
-            <label id="output-option-elpx" class="radio-row" hidden>
+          <div class="format-tiles" role="radiogroup" aria-label="${escapeAttribute(t('output.aria'))}">
+            <label id="output-option-elpx" class="format-tile" hidden>
               <input type="radio" name="output-kind" value="elpx" />
-              <span>${t('output.elpx')}</span>
+              <img src="./info/elpx-icon.png" alt="" />
+              <span class="format-tile-name">${t('output.elpx')}</span>
+              <span class="format-tile-extension">.elpx</span>
             </label>
-            <label id="output-option-docx" class="radio-row">
+            <label id="output-option-docx" class="format-tile">
               <input type="radio" name="output-kind" value="docx" checked />
-              <span>${t('output.docx')}</span>
+              <img src="./info/docx.svg" alt="" />
+              <span class="format-tile-name">${t('output.docx')}</span>
+              <span class="format-tile-extension">.docx</span>
             </label>
-            <label id="output-option-odt" class="radio-row">
+            <label id="output-option-odt" class="format-tile">
               <input type="radio" name="output-kind" value="odt" />
-              <span>${t('output.odt')}</span>
+              <img src="./info/odt.svg" alt="" />
+              <span class="format-tile-name">${t('output.odt')}</span>
+              <span class="format-tile-extension">.odt</span>
             </label>
-            <label id="output-option-markdown" class="radio-row">
-              <input type="radio" name="output-kind" value="markdown" />
-              <span>${t('output.md')}</span>
-            </label>
-            <label id="output-option-pdf" class="radio-row">
+            <label id="output-option-pdf" class="format-tile">
               <input type="radio" name="output-kind" value="pdf" />
-              <span>${t('output.pdf')}</span>
+              <img src="./info/pdf.svg" alt="" />
+              <span class="format-tile-name">${t('output.pdf')}</span>
+              <span class="format-tile-extension">.pdf</span>
+            </label>
+            <label id="output-option-markdown" class="format-tile">
+              <input type="radio" name="output-kind" value="markdown" />
+              <img src="./info/markdown.svg" alt="" />
+              <span class="format-tile-name">${t('output.md')}</span>
+              <span class="format-tile-extension">.md</span>
             </label>
           </div>
         </div>
+
+        <p id="detected-help" class="field-help" hidden></p>
 
         <div id="legacy-save-field" class="field" hidden>
           <span>${t('legacySave.title')}</span>
@@ -206,8 +203,8 @@ app.innerHTML = `
           <p class="field-help">${t('legacySave.help')}</p>
         </div>
 
-        <div id="page-selection-field" class="field" hidden>
-          <span>${t('pages.title')}</span>
+        <details id="page-selection-field" class="field" hidden>
+          <summary>${t('pages.title')}</summary>
           <div class="page-selection-actions">
             <button id="pages-all" type="button" class="ghost-button">
               <span class="material-symbols-rounded" aria-hidden="true">done_all</span>
@@ -222,10 +219,10 @@ app.innerHTML = `
           <p id="page-selection-help" class="field-help">
             ${t('pages.help')}
           </p>
-        </div>
+        </details>
 
-        <div id="structure-field" class="field" hidden>
-          <span>${t('structure.title')}</span>
+        <details id="structure-field" class="field" hidden>
+          <summary>${t('structure.title')}</summary>
           <table class="mapping-table">
             <thead>
               <tr>
@@ -278,7 +275,7 @@ app.innerHTML = `
           <p class="field-help">
             ${t('structure.help.shift')}
           </p>
-        </div>
+        </details>
 
         <div id="markdown-images-field" class="field" hidden>
           <span>${t('mdImages.title')}</span>
@@ -291,7 +288,7 @@ app.innerHTML = `
 
         <div class="actions">
           <button id="preview-button" type="button" disabled hidden>
-            <span class="material-symbols-rounded" aria-hidden="true">preview</span>
+            <span class="material-symbols-rounded" aria-hidden="true">sync_alt</span>
             <span class="btn-label">${t('button.preview')}</span>
           </button>
           <button id="save-intermediate-button" type="button" hidden>
@@ -303,7 +300,6 @@ app.innerHTML = `
             <span class="btn-label">${t('button.save')}</span>
           </button>
         </div>
-        <p id="actions-help" class="actions-help" hidden></p>
       </form>
 
       <div id="progress-shell" class="progress-shell" hidden aria-hidden="true">
@@ -313,9 +309,7 @@ app.innerHTML = `
       </div>
       <div class="status-shell">
         <span id="status-spinner" class="status-spinner" hidden aria-hidden="true"></span>
-        <p id="status" class="status" aria-live="polite">
-          ${t('status.idle')}
-        </p>
+        <p id="status" class="status" aria-live="polite" hidden></p>
       </div>
 
       <div id="preview-field" class="field preview-field" hidden>
@@ -342,6 +336,17 @@ app.innerHTML = `
         <pre id="preview-markdown" class="preview-markdown" hidden></pre>
       </div>
     </section>
+
+    <p class="more-links">
+      <a href="./info/index.html?lang=${locale}" target="_blank" rel="noopener">
+        <span class="material-symbols-rounded" aria-hidden="true">image</span>
+        <span>${t('app.infographicLink')}</span>
+      </a>
+      <a href="./info/cli.html?lang=${locale}" target="_blank" rel="noopener">
+        <span class="material-symbols-rounded" aria-hidden="true">terminal</span>
+        <span>${t('app.cliLink')}</span>
+      </a>
+    </p>
 
     <footer class="app-footer">
       <p class="app-footer-meta">
@@ -373,8 +378,7 @@ const dropField = document.querySelector<HTMLDivElement>('#drop-field')!;
 const pickButton = document.querySelector<HTMLButtonElement>('#pick-button')!;
 const languageSelect = document.querySelector<HTMLSelectElement>('#language-select')!;
 const fileInput = document.querySelector<HTMLInputElement>('#file-input')!;
-const fileNameElement = document.querySelector<HTMLSpanElement>('#file-name')!;
-const detectedField = document.querySelector<HTMLDivElement>('#detected-field')!;
+const fileNameElement = document.querySelector<HTMLParagraphElement>('#file-name')!;
 const detectedHelp = document.querySelector<HTMLParagraphElement>('#detected-help')!;
 const outputField = document.querySelector<HTMLDivElement>('#output-field')!;
 const outputOptionElpx = document.querySelector<HTMLLabelElement>('#output-option-elpx')!;
@@ -382,13 +386,13 @@ const outputOptionDocx = document.querySelector<HTMLLabelElement>('#output-optio
 const outputOptionOdt = document.querySelector<HTMLLabelElement>('#output-option-odt')!;
 const outputOptionMarkdown = document.querySelector<HTMLLabelElement>('#output-option-markdown')!;
 const outputOptionPdf = document.querySelector<HTMLLabelElement>('#output-option-pdf')!;
-const pageSelectionField = document.querySelector<HTMLDivElement>('#page-selection-field')!;
+const pageSelectionField = document.querySelector<HTMLDetailsElement>('#page-selection-field')!;
 const pageSelectionList = document.querySelector<HTMLDivElement>('#page-selection-list')!;
 const pageSelectionHelp = document.querySelector<HTMLParagraphElement>('#page-selection-help')!;
 const pagesAllButton = document.querySelector<HTMLButtonElement>('#pages-all')!;
 const pagesNoneButton = document.querySelector<HTMLButtonElement>('#pages-none')!;
 const outputRadioElements = document.querySelectorAll<HTMLInputElement>('input[name="output-kind"]');
-const structureField = document.querySelector<HTMLDivElement>('#structure-field')!;
+const structureField = document.querySelector<HTMLDetailsElement>('#structure-field')!;
 const markdownImagesField = document.querySelector<HTMLDivElement>('#markdown-images-field')!;
 const markdownImages = document.querySelector<HTMLInputElement>('#markdown-images')!;
 const legacySaveField = document.querySelector<HTMLDivElement>('#legacy-save-field')!;
@@ -406,7 +410,6 @@ const heading4Mode = document.querySelector<HTMLSelectElement>('#heading4-mode')
 const previewButton = document.querySelector<HTMLButtonElement>('#preview-button')!;
 const saveIntermediateButton = document.querySelector<HTMLButtonElement>('#save-intermediate-button')!;
 const submitButton = document.querySelector<HTMLButtonElement>('#submit-button')!;
-const actionsHelp = document.querySelector<HTMLParagraphElement>('#actions-help')!;
 const progressShell = document.querySelector<HTMLDivElement>('#progress-shell')!;
 const progressBar = document.querySelector<HTMLDivElement>('#progress-bar')!;
 const statusSpinner = document.querySelector<HTMLSpanElement>('#status-spinner')!;
@@ -793,7 +796,7 @@ function handleSelectedFile(file: File | null): void {
   if (!file) {
     selectedKind = null;
     fileInput.value = '';
-    fileNameElement.textContent = t('file.none');
+    showFileName(null);
     resetDetectedOptions();
     clearPageSelectionState();
     clearPreview();
@@ -802,7 +805,7 @@ function handleSelectedFile(file: File | null): void {
   }
 
   const kind = detectInputKind(file.name);
-  fileNameElement.textContent = file.name;
+  showFileName(file.name);
 
   if (!kind) {
     rejectSelectedFile(t('status.unsupported'));
@@ -842,6 +845,13 @@ function handleSelectedFile(file: File | null): void {
 
   detectedSitePages = 1;
   applySelectedKind(file, kind);
+}
+
+// With a file open, the drop zone shrinks to a bar with its name.
+function showFileName(name: string | null): void {
+  fileNameElement.textContent = name ?? emptyDropTitle;
+  dropField.classList.toggle('has-file', name !== null);
+  setButtonLabel(pickButton, t(name === null ? 'button.openFile' : 'file.change'));
 }
 
 function rejectSelectedFile(message: string): void {
@@ -906,7 +916,6 @@ function detectInputKind(filename: string): InputKind | null {
 }
 
 function applyDetectedOptions(kind: InputKind): void {
-  detectedField.hidden = false;
   outputField.hidden = false;
   pageSelectionField.hidden = kind !== 'elpx';
   structureField.hidden = kind === 'elpx' || kind === 'elp';
@@ -933,7 +942,7 @@ function applyDetectedOptions(kind: InputKind): void {
 }
 
 function resetDetectedOptions(): void {
-  detectedField.hidden = true;
+  detectedHelp.hidden = true;
   outputField.hidden = true;
   pageSelectionField.hidden = true;
   structureField.hidden = true;
@@ -945,84 +954,21 @@ function resetDetectedOptions(): void {
   submitButton.disabled = true;
 }
 
+// Only what the person cannot see for themselves about the file just opened.
 function syncDetectedMessage(): void {
-  if (!selectedKind) {
-    detectedField.hidden = true;
-    return;
-  }
-
-  detectedField.hidden = false;
-  const hasPreparedCurrentConversion = hasCurrentPreparedConversion();
-  const target = t(`target.${getSelectedOutputKind()}`);
-
-  if (selectedKind === 'docx') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.docxToElpxDone' : 'detected.docxToElpx', { target });
-    setStatus(t('status.docxDetected'));
-    return;
-  }
-
-  if (selectedKind === 'odt') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.odtToElpxDone' : 'detected.odtToElpx', { target });
-    setStatus(t('status.odtDetected'));
-    return;
-  }
-
-  if (selectedKind === 'markdown') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.mdToElpxDone' : 'detected.mdToElpx', { target });
-    setStatus(t('status.mdDetected'));
-    return;
-  }
-
-  if (selectedKind === 'html') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.htmlToElpxDone' : 'detected.htmlToElpx', { target });
-    setStatus(detectedSitePages > 1 ? t('status.siteDetected', { count: detectedSitePages }) : t('status.htmlDetected'));
-    return;
-  }
-
-  if (selectedKind === 'pdf') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.pdfToElpxDone' : 'detected.pdfToElpx', { target });
-    setStatus(t('status.pdfDetected'));
-    return;
-  }
-
-  if (selectedKind === 'latex') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.latexToElpxDone' : 'detected.latexToElpx', { target });
-    setStatus(t('status.latexDetected'));
-    return;
-  }
-
-  if (selectedKind === 'lyx') {
-    detectedHelp.innerHTML = t(hasPreparedCurrentConversion ? 'detected.lyxToElpxDone' : 'detected.lyxToElpx', { target });
-    setStatus(t('status.lyxDetected'));
-    return;
-  }
-
-  if (selectedKind === 'elp') {
-    const outputKind = getSelectedOutputKind();
-    detectedHelp.innerHTML =
-      outputKind === 'elpx'
-        ? t(hasPreparedCurrentConversion ? 'detected.elpToElpxDone' : 'detected.elpToElpx')
-        : outputKind === 'markdown'
-          ? t(hasPreparedCurrentConversion ? 'detected.elpToMdDone' : 'detected.elpToMd')
-          : outputKind === 'pdf'
-            ? t(hasPreparedCurrentConversion ? 'detected.elpToPdfDone' : 'detected.elpToPdf')
-            : outputKind === 'odt'
-              ? t(hasPreparedCurrentConversion ? 'detected.elpToOdtDone' : 'detected.elpToOdt')
-              : t(hasPreparedCurrentConversion ? 'detected.elpToDocxDone' : 'detected.elpToDocx');
-    setStatus(t('status.elpDetected'));
-    return;
-  }
-
-  const outputKind = getSelectedElpxOutputKind();
-  detectedHelp.innerHTML =
-    outputKind === 'markdown'
-      ? t(hasPreparedCurrentConversion ? 'detected.elpxToMdDone' : 'detected.elpxToMd')
-      : outputKind === 'pdf'
-        ? t(hasPreparedCurrentConversion ? 'detected.elpxToPdfDone' : 'detected.elpxToPdf')
-        : outputKind === 'odt'
-          ? t(hasPreparedCurrentConversion ? 'detected.elpxToOdtDone' : 'detected.elpxToOdt')
-          : t(hasPreparedCurrentConversion ? 'detected.elpxToDocxDone' : 'detected.elpxToDocx');
-  setStatus(t('status.elpxDetected'));
+  const hint =
+    selectedKind === 'latex'
+      ? t('hint.latex')
+      : selectedKind === 'lyx'
+        ? t('hint.lyx')
+        : selectedKind === 'pdf'
+          ? t(hasCurrentPreparedConversion() ? 'hint.pdfDone' : 'hint.pdf')
+          : selectedKind === 'html' && detectedSitePages > 1
+            ? t('hint.site', { count: detectedSitePages })
+            : '';
+  detectedHelp.innerHTML = hint;
+  detectedHelp.hidden = !hint;
+  setStatus('');
 }
 
 function hasCurrentPreparedConversion(): boolean {
@@ -1055,9 +1001,8 @@ function syncStructureControls(): void {
 }
 
 function syncOutputControls(): void {
-  // The format of the input is not among the outputs. For an .elp, the .elpx is
-  // made as soon as it is opened and has a button of its own.
-  outputOptionElpx.hidden = !isImportKind(selectedKind);
+  // The format of the input is not among the outputs.
+  outputOptionElpx.hidden = selectedKind === 'elpx';
   outputOptionDocx.hidden = selectedKind === 'docx';
   outputOptionOdt.hidden = selectedKind === 'odt';
   outputOptionMarkdown.hidden = selectedKind === 'markdown';
@@ -1153,12 +1098,18 @@ function setForcedPageSelectState(selectElement: HTMLSelectElement, label: strin
 
 function setStatus(message: string, isError = false): void {
   status.textContent = message;
+  status.hidden = !message;
   status.dataset.state = isError ? 'error' : 'idle';
 }
 
 function setBusyState(isBusy: boolean): void {
   previewButton.classList.toggle('is-loading', isBusy);
   setButtonLabel(previewButton, isBusy ? t('button.working') : idlePreviewLabel);
+  // Asked again after a conversion, the button is hidden: it says it is working.
+  if (isBusy) {
+    previewButton.hidden = false;
+    submitButton.hidden = true;
+  }
   setButtonLabel(submitButton, getSaveButtonLabel());
   previewButton.disabled = isBusy;
   submitButton.disabled = isBusy;
@@ -1284,42 +1235,22 @@ function syncActionButtons(): void {
   const hasFile = selectedFile !== null && selectedKind !== null;
   const currentSignature = computeConversionSignature();
   const hasCurrentPreparedConversion = Boolean(hasFile && preparedConversion && preparedConversion.signature === currentSignature);
-  const hidePreviewForAutoLegacyElp =
-    selectedKind === 'elp' && getSelectedOutputKind() === 'elpx' && hasCurrentPreparedConversion;
   const showIntermediateSave =
     selectedKind === 'elp' &&
     legacyIntermediateElpx !== null &&
+    getSelectedOutputKind() !== 'elpx' &&
     (!hasCurrentPreparedConversion || preparedConversion?.kind !== 'elpx');
-  const outputKind = getSelectedOutputKind();
-  const requiresPreviewBeforeSave = Boolean(
-    hasFile &&
-      ((selectedKind === 'elpx' && outputKind !== 'elpx') ||
-        (selectedKind === 'elp' && outputKind !== 'elpx') ||
-        selectedKind === 'docx' ||
-        selectedKind === 'odt' ||
-        selectedKind === 'markdown' ||
-        selectedKind === 'html' ||
-        selectedKind === 'latex' ||
-        selectedKind === 'lyx' ||
-        selectedKind === 'pdf'),
-  );
-  const shouldShowFinalSaveButton = Boolean(hasFile && (hasCurrentPreparedConversion || requiresPreviewBeforeSave));
-
-  previewButton.hidden = !hasFile || hidePreviewForAutoLegacyElp;
+  // One step at a time: convert, and once there is a result, save it.
+  const canSave = hasCurrentPreparedConversion;
+  previewButton.hidden = !hasFile || canSave;
   previewButton.disabled = !hasFile;
-  const canSave = Boolean(hasFile && preparedConversion && preparedConversion.signature === currentSignature);
   saveIntermediateButton.hidden = !showIntermediateSave;
   saveIntermediateButton.disabled = !legacyIntermediateElpx;
-  submitButton.hidden = !shouldShowFinalSaveButton;
+  submitButton.hidden = !canSave;
   submitButton.disabled = !canSave;
   setButtonLabel(saveIntermediateButton, t('button.saveElpx'));
   setButtonLabel(submitButton, getSaveButtonLabel());
   previewPopoutButton.hidden = !canSave;
-  const shouldExplainPreviewFirst = Boolean(shouldShowFinalSaveButton && !canSave && requiresPreviewBeforeSave);
-  actionsHelp.hidden = !shouldExplainPreviewFirst;
-  if (shouldExplainPreviewFirst) {
-    actionsHelp.textContent = t('actions.previewRequired');
-  }
 }
 
 function getSaveButtonLabel(): string {
