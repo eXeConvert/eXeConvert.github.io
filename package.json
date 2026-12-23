@@ -50,6 +50,7 @@
     "test:primes": "node --import tsx --test tests/latex-primes.test.mjs",
     "test:markdown": "node --import tsx --test tests/markdown-math.test.mjs",
     "test:html": "node --test tests/html.test.mjs",
+    "test:needs": "node --import tsx --test tests/file-needs.test.mjs",
     "test:latex": "node --test tests/latex.test.mjs",
     "test:direct": "node --test tests/direct.test.mjs",
     "test:lyx": "node --test tests/lyx.test.mjs",

@@ -956,10 +956,25 @@ async function importLatex(args: ParsedArgs, inputPath: string, inputFile: File,
   if (unrecognized.length > 0 && !args.json) {
     stderr.write(`${i18n.t('warn.latexUnrecognized', { file: basename(inputPath), list: unrecognized.join(', ') })}\n`);
   }
+  warnMissingImages(args, inputPath, missingImages, i18n);
+  return { ...result, details: { unrecognized, missingImages } };
+}
+
+async function importHtml(args: ParsedArgs, inputPath: string, inputFile: File, i18n: CliTranslator): Promise<ImportedElpx> {
+  const result = await convertHtmlToElpxProject(
+    inputFile,
+    headingOptions(args),
+    progress => progressLogger(progress, i18n),
+    diskAssetResolver(inputPath),
+  );
+  warnMissingImages(args, inputPath, result.missingImages, i18n);
+  return { ...result, details: { missingImages: result.missingImages } };
+}
+
+function warnMissingImages(args: ParsedArgs, inputPath: string, missingImages: string[], i18n: CliTranslator): void {
   if (missingImages.length > 0 && !args.json) {
     stderr.write(`${i18n.t('warn.missingImages', { file: basename(inputPath), list: missingImages.join(', ') })}\n`);
   }
-  return { ...result, details: { unrecognized, missingImages } };
 }
 
 /** Any input that is not an .elpx goes through one, whatever the output (ADR 0012). */
@@ -981,7 +996,7 @@ async function importToElpx(
     case 'markdown':
       return convertMarkdownToElpx(inputFile, headingOptions(args), onProgress);
     case 'html':
-      return convertHtmlToElpxProject(inputFile, headingOptions(args), onProgress, diskAssetResolver(inputPath));
+      return importHtml(args, inputPath, inputFile, i18n);
     case 'latex':
     case 'lyx':
       return importLatex(args, inputPath, inputFile, i18n);

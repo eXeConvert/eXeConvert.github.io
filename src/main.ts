@@ -15,6 +15,8 @@ import {
 import { convertDocxToElpx, type DocxImportProgress, type Heading1Mode, type HeadingMode, type InventedTitles } from './docx-import';
 import { convertElpxToMarkdown } from './elpx-markdown';
 import { convertHtmlToElpxProject, countSitePages } from './html-import';
+import { inspectFileNeeds, type FileNeeds, type InspectedKind } from './file-needs';
+import { FORMAT_HELP, type HelpTopic } from './format-help';
 import { detectZipContentKind } from './import-files';
 import { convertElpToElpx } from './legacy-elp';
 import { convertMarkdownToElpx } from './markdown-import';
@@ -78,7 +80,8 @@ interface PreparedConversion {
   previewPages?: Record<string, string>;
   previewStartPath?: string;
   intermediateElpx?: IntermediateElpxSave;
-  notice?: string;
+  /** What the conversion left out, as notices already in HTML. */
+  notices?: string[];
 }
 
 interface CachedElpxHtml {
@@ -152,9 +155,15 @@ app.innerHTML = `
           <div id="drop-help" class="drop-help">
             <p class="format-list">${INPUT_EXTENSIONS.map(extension => `<code>${extension}</code>`).join(' ')}</p>
             <p>${t('drop.help')}</p>
+            <button type="button" class="ghost-button help-button" data-help="">
+              <span class="material-symbols-rounded" aria-hidden="true">help</span>
+              <span class="btn-label">${t('app.helpLink')}</span>
+            </button>
             <p class="drop-private">${t('drop.private')}</p>
           </div>
         </div>
+
+        <div id="file-needs" class="notices" role="status" hidden></div>
 
         <div id="output-field" class="field" hidden>
           <span>${t('output.title')}</span>
@@ -312,6 +321,8 @@ app.innerHTML = `
         <p id="status" class="status" aria-live="polite" hidden></p>
       </div>
 
+      <div id="conversion-notices" class="notices" role="status" hidden></div>
+
       <div id="preview-field" class="field preview-field" hidden>
         <div class="preview-heading">
           <span>${t('preview.title')}</span>
@@ -371,6 +382,26 @@ app.innerHTML = `
       </p>
     </footer>
   </main>
+
+  <dialog id="format-help" class="format-help" aria-labelledby="format-help-title">
+    <div class="format-help-heading">
+      <h2 id="format-help-title">${t('help.title')}</h2>
+      <button type="button" class="ghost-button" data-help-close>
+        <span class="material-symbols-rounded" aria-hidden="true">close</span>
+        <span class="btn-label">${t('help.close')}</span>
+      </button>
+    </div>
+    <p>${t('help.intro')}</p>
+    ${FORMAT_HELP[locale]
+      .map(
+        entry => `
+    <details name="format-help" data-topic="${entry.topic}">
+      <summary><strong>${entry.title}</strong> <span>${entry.summary}</span></summary>
+      <ul>${entry.points.map(point => `<li>${point}</li>`).join('')}</ul>
+    </details>`,
+      )
+      .join('')}
+  </dialog>
 `;
 
 const form = document.querySelector<HTMLFormElement>('#conversion-form')!;
@@ -380,6 +411,9 @@ const languageSelect = document.querySelector<HTMLSelectElement>('#language-sele
 const fileInput = document.querySelector<HTMLInputElement>('#file-input')!;
 const fileNameElement = document.querySelector<HTMLParagraphElement>('#file-name')!;
 const detectedHelp = document.querySelector<HTMLParagraphElement>('#detected-help')!;
+const fileNeedsBox = document.querySelector<HTMLDivElement>('#file-needs')!;
+const conversionNoticesBox = document.querySelector<HTMLDivElement>('#conversion-notices')!;
+const formatHelp = document.querySelector<HTMLDialogElement>('#format-help')!;
 const outputField = document.querySelector<HTMLDivElement>('#output-field')!;
 const outputOptionElpx = document.querySelector<HTMLLabelElement>('#output-option-elpx')!;
 const outputOptionDocx = document.querySelector<HTMLLabelElement>('#output-option-docx')!;
@@ -451,6 +485,7 @@ let selectedFile: File | null = null;
 let selectedKind: InputKind | null = null;
 // Pages of the site in a .zip, to say so before converting; 1 for a single page.
 let detectedSitePages = 1;
+let fileNeeds: FileNeeds | null = null;
 let selectedElpxPages = new Set<string>();
 let availableElpxPages: ElpxPageInfo[] = [];
 let pageInspectionSequence = 0;
@@ -541,6 +576,10 @@ dropField.addEventListener('click', event => {
 });
 
 dropField.addEventListener('keydown', event => {
+  // The buttons inside answer to the keyboard by themselves.
+  if (event.target !== dropField) {
+    return;
+  }
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     fileInput.click();
@@ -590,6 +629,7 @@ for (const radio of outputRadioElements) {
   radio.addEventListener('change', () => {
     syncOutputControls();
     syncDetectedMessage();
+    showFileNeeds();
     invalidatePreparedConversion();
   });
 }
@@ -668,7 +708,8 @@ previewButton.addEventListener('click', async () => {
     }
     renderPreview(preparedConversion);
     syncDetectedMessage();
-    setStatus(preparedConversion.notice ? `${t('status.previewReady')} ${preparedConversion.notice}` : t('status.previewReady'));
+    showNotices(conversionNoticesBox, preparedConversion.notices ?? []);
+    setStatus(t('status.previewReady'));
   } catch (error) {
     if (error instanceof PdfCancelledError) {
       setStatus(t('status.pdfCancelled'));
@@ -792,6 +833,8 @@ function handleSelectedFile(file: File | null): void {
   selectedFile = file;
   legacyIntermediateElpx = null;
   pdfResult = null;
+  fileNeeds = null;
+  showNotices(fileNeedsBox, []);
 
   if (!file) {
     selectedKind = null;
@@ -809,6 +852,11 @@ function handleSelectedFile(file: File | null): void {
 
   if (!kind) {
     rejectSelectedFile(t('status.unsupported'));
+    const advice = unsupportedAdvice(file.name);
+    if (advice) {
+      setStatus('');
+      showNotices(fileNeedsBox, [advice]);
+    }
     return;
   }
 
@@ -870,8 +918,129 @@ function applySelectedKind(file: File, kind: InputKind): void {
   if (kind === 'elp') {
     const sequence = autoPreviewSequence;
     void autoPreviewLegacyElp(file, sequence);
+  } else if (kind !== 'elpx' && kind !== 'pdf') {
+    void findFileNeeds(file, kind);
   }
 }
+
+// What the person has to know before converting is told on opening the file:
+// nobody looks for help about a step they do not know is needed (ADR 0014).
+async function findFileNeeds(file: File, kind: InspectedKind): Promise<void> {
+  const sequence = autoPreviewSequence;
+  let needs: FileNeeds;
+  try {
+    needs = await inspectFileNeeds(new Uint8Array(await file.arrayBuffer()), kind, isZipName(file.name));
+  } catch {
+    // An unreadable file is explained when it is converted.
+    return;
+  }
+  if (sequence === autoPreviewSequence && selectedFile === file) {
+    fileNeeds = needs;
+    showFileNeeds();
+  }
+}
+
+function showFileNeeds(): void {
+  if (!fileNeeds || !selectedFile || !selectedKind) {
+    return;
+  }
+  const { images, documents, unsupportedImages, charts, noHeadings, encrypted } = fileNeeds;
+  const word = selectedKind === 'odt' ? 'Odt' : 'Docx';
+  const isWord = selectedKind === 'docx' || selectedKind === 'odt';
+  const ext = `.${selectedFile.name.split('.').pop()?.toLowerCase()}`;
+  const notices: string[] = [];
+
+  if (encrypted) {
+    notices.push(noticeHtml('', escapeHtml(t('error.docxEncrypted'))));
+  }
+  if (images.length > 0 || documents.length > 0) {
+    const zipHelp = selectedKind === 'lyx' || selectedKind === 'latex' || selectedKind === 'html' ? selectedKind : null;
+    const why = [
+      images.length > 0 ? t('needs.imagesWhy', { ext, list: shortList(images) }) : '',
+      documents.length > 0 ? t('needs.documentsWhy', { list: shortList(documents) }) : '',
+    ].filter(Boolean);
+    const how = zipHelp
+      ? `<p>${t('needs.imagesHow')}</p>
+        <ol><li>${t(`needs.zip.${zipHelp}`)}</li><li>${t('needs.zip.open', { ext })}</li></ol>
+        <button type="button" data-open-zip>${t('needs.openZip')}</button>`
+      : `<p>${t('needs.markdown')}</p>`;
+    const title =
+      images.length === 0
+        ? t('needs.documents')
+        : images.length === 1
+          ? t('needs.imagesOne')
+          : t('needs.imagesMany', { count: images.length });
+    notices.push(noticeHtml(title, `${why.map(line => `<p>${line}</p>`).join('')}${how}`));
+  }
+  if (unsupportedImages.length > 0) {
+    const key = isWord ? `needs.unsupported${word}` : 'needs.unsupported';
+    notices.push(noticeHtml(t('needs.unsupportedTitle'), `<p>${t(key, { list: shortList(unsupportedImages) })}</p>`));
+  }
+  if (charts > 0) {
+    notices.push(noticeHtml(t('needs.chartsTitle'), `<p>${t(`needs.charts${word}`, { count: charts })}</p>`));
+  }
+  // Pages only exist in an .elpx.
+  if (noHeadings && getSelectedOutputKind() === 'elpx') {
+    notices.push(noticeHtml(t('needs.headingsTitle'), `<p>${t(`needs.headings${word}`)}</p>`));
+  }
+  showNotices(fileNeedsBox, notices);
+}
+
+function noticeHtml(title: string, body: string): string {
+  return `
+    <div class="notice">
+      <span class="material-symbols-rounded" aria-hidden="true">warning</span>
+      <div>${title ? `<strong>${title}</strong>` : ''}${body}</div>
+    </div>`;
+}
+
+function showNotices(box: HTMLElement, notices: string[]): void {
+  box.innerHTML = notices.join('');
+  box.hidden = notices.length === 0;
+}
+
+function shortList(names: string[]): string {
+  const shown = names.slice(0, 4).map(name => `<code>${escapeHtml(name)}</code>`).join(', ');
+  return names.length > 4 ? `${shown}… (${names.length})` : shown;
+}
+
+function isZipName(name: string): boolean {
+  return name.toLowerCase().endsWith('.zip');
+}
+
+// Formats that are not read, but are one step away from one that is.
+function unsupportedAdvice(filename: string): string | null {
+  const ext = /\.(?:tar\.\w+|\w+)$/.exec(filename.toLowerCase())?.[0] ?? '';
+  const key = /^\.(?:doc|dot|docm|rtf|pages|wps|gdoc|ott|fodt)$/.test(ext)
+    ? 'unsupported.word'
+    : /^\.(?:tar(?:\.\w+)?|tgz|gz|rar|7z)$/.test(ext)
+      ? 'unsupported.archive'
+      : null;
+  return key && noticeHtml('', `<p>${t(key, { ext })}</p>`);
+}
+
+function openFormatHelp(topic: string): void {
+  for (const entry of formatHelp.querySelectorAll('details')) {
+    entry.open = entry.dataset.topic === topic;
+  }
+  formatHelp.showModal();
+  if (topic) {
+    formatHelp.querySelector('details[open]')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+document.addEventListener('click', event => {
+  const target = event.target as HTMLElement;
+  const helpButton = target.closest<HTMLElement>('[data-help]');
+  if (helpButton) {
+    openFormatHelp(helpButton.dataset.help ?? '');
+  } else if (target.closest('[data-open-zip]')) {
+    fileInput.click();
+  } else if (target === formatHelp || target.closest('[data-help-close]')) {
+    // A click on the dialog itself, not on its contents, is on the backdrop.
+    formatHelp.close();
+  }
+});
 
 function detectInputKind(filename: string): InputKind | null {
   const lowerName = filename.toLowerCase();
@@ -966,8 +1135,14 @@ function syncDetectedMessage(): void {
           : selectedKind === 'html' && detectedSitePages > 1
             ? t('hint.site', { count: detectedSitePages })
             : '';
-  detectedHelp.innerHTML = hint;
-  detectedHelp.hidden = !hint;
+  const pdfOutput = selectedKind && getSelectedOutputKind() === 'pdf' ? t('hint.pdfOutput') : '';
+  const topic: HelpTopic | null = selectedKind === 'elp' ? 'elpx' : selectedKind;
+  const format = FORMAT_HELP[locale].find(entry => entry.topic === topic)?.title ?? '';
+  const helpLink = topic
+    ? `<button type="button" class="link-button" data-help="${topic}">${t('help.more', { format })}</button>`
+    : '';
+  detectedHelp.innerHTML = [hint, pdfOutput, helpLink].filter(Boolean).join(' ');
+  detectedHelp.hidden = !detectedHelp.innerHTML;
   setStatus('');
 }
 
@@ -1289,6 +1464,7 @@ function getSaveButtonLabel(): string {
 function invalidatePreparedConversion(): void {
   revokePreparedPreviewUrl(preparedConversion);
   preparedConversion = null;
+  showNotices(conversionNoticesBox, []);
   markPreviewAsStale();
   syncActionButtons();
   syncDetectedMessage();
@@ -1521,7 +1697,12 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       updateProgress(progress);
       setStatus(toLocalizedProgressMessage(progress));
     };
-    let notice: string | undefined;
+    const notices: string[] = [];
+    const reportMissing = (missing: string[]) => {
+      if (missing.length > 0) {
+        notices.push(noticeHtml(t('needs.afterTitle'), `<p>${t('status.missingImages', { list: shortList(missing) })}</p>`));
+      }
+    };
     let importResult;
     if (kind === 'docx') {
       importResult = await convertDocxToElpx(file, getHeadingOptions(), onImportProgress);
@@ -1534,17 +1715,15 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       }
     } else if (kind === 'html') {
       importResult = await convertHtmlToElpxProject(file, getHeadingOptions(), onImportProgress);
+      reportMissing(importResult.missingImages);
     } else if (kind === 'latex' || kind === 'lyx') {
       // The LaTeX parser is only downloaded when a .tex or .lyx document is imported.
       const { convertLatexToElpx } = await import('./latex-import');
       importResult = await convertLatexToElpx(file, getHeadingOptions(), onImportProgress);
+      reportMissing(importResult.missingImages);
       if (importResult.unrecognized.length > 0) {
-        notice = t('status.latexUnrecognized', { list: importResult.unrecognized.join(', ') });
-      }
-      if (importResult.missingImages.length > 0) {
-        const shown = importResult.missingImages.slice(0, 5).join(', ');
-        const list = importResult.missingImages.length > 5 ? `${shown}… (${importResult.missingImages.length})` : shown;
-        notice = [t('status.missingImages', { list }), notice].filter(Boolean).join(' ');
+        const list = escapeHtml(importResult.unrecognized.join(', '));
+        notices.push(noticeHtml(t('needs.latexTitle'), `<p>${t('status.latexUnrecognized', { list })}</p>`));
       }
     } else if (kind === 'pdf') {
       // The dialog decides pages, images and OCR once per file; changing the
@@ -1565,7 +1744,7 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       const exported = await exportElpxFile(file, elpxFile, outputKind, signature, { invented }, mode =>
         readElpxHtml(elpxFile, { invented, useRenderedPages: mode === 'rendered' }),
       );
-      return { ...exported, notice };
+      return { ...exported, notices };
     }
 
     setStatus(t('status.generatingElpxPreview'));
@@ -1582,7 +1761,7 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       previewContent: previewHtml,
       previewPages: importResult.previewPages,
       previewStartPath: 'index.html',
-      notice,
+      notices,
     };
   }
 

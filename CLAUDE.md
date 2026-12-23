@@ -58,6 +58,8 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 | `import-files.ts` | Shared by importers: `.zip` detection by contents, relative paths, image embedding. |
 | `pdf-import.ts` | Web only: opens EdiMarkdown's PDF dialog (copied verbatim into `app/public/pdf/` by `npm run sync:pdf`, never edited by hand). Excluded from the CLI build (ADR 0007). |
 | `pdf-markdown.ts` | Shared by web and CLI: the converter's Markdown → `.elpx`, notes at the end of their section. The CLI runs the same converter in Node in `cli/pdf-node.ts` (ADR 0008). |
+| `file-needs.ts` | Web only: what a file lacks to be converted whole, told on opening it (ADR 0014). |
+| `format-help.ts` | Web only: the «Qué necesita cada formato» help (es/ca/en). Update it whenever a format gains or loses a requirement. |
 | `import-images.ts` | Shared final step: moves the imported data: images to `content/resources` and reduces those over 1920 px with the jSquash WebAssembly codecs (ADR 0002). |
 | `i18n.ts` | Shared i18n (es/ca/en). CLI adds its own message layer on top in `execonvert.ts`. |
 

@@ -17,6 +17,16 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 - Infografía con textos más cortos y letra más grande.
 
 ### Añadido
+- La web mira el archivo al abrirlo y avisa, antes de convertirlo, de lo que le
+  falta y de cómo resolverlo: imágenes que no van dentro (`.lyx`, `.tex`,
+  `.html`, `.md`), archivos de `\input`, imágenes en un formato no admitido,
+  gráficos y SmartArt de Word, documentos sin estilos de título o con contraseña
+  (ADR 0014).
+- Ayuda «Qué necesita cada formato» en la web.
+- Los archivos `.doc`, `.rtf`, `.tar.gz` o `.rar` se rechazan diciendo cómo
+  convertirlos en uno que sí se lee.
+- Aviso de las imágenes que faltan también al importar `.html`, en la web y en
+  la terminal.
 - Imagen para redes, que sale también al compartir el enlace de la web.
 
 ## [0.11.0] - 2026-12-23

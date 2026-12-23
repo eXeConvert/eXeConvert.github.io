@@ -37,15 +37,21 @@ const NON_CONTENT_SELECTOR = [
   'svg', 'canvas', 'button', 'input', 'select', 'textarea', '[hidden]',
 ].join(', ');
 
+export interface HtmlImportResult extends ImportToElpxResult {
+  /** Images of the page that were not found, or whose format is not supported. */
+  missingImages: string[];
+}
+
 export async function convertHtmlToElpxProject(
   file: File,
   options: DocxImportOptions,
   onProgress?: (progress: DocxImportProgress) => void,
   resolveAsset?: AssetResolver,
-): Promise<ImportToElpxResult> {
+): Promise<HtmlImportResult> {
   onProgress?.({ phase: 'read', message: 'Leyendo el archivo HTML...', messageKey: 'progress.readHtml' });
   const data = new Uint8Array(await file.arrayBuffer());
   let project: ImportedProject;
+  const missing = new Set<string>();
 
   if (isZip(data)) {
     const entries = unzipDocumentEntries(data);
@@ -57,13 +63,14 @@ export async function convertHtmlToElpxProject(
     const site = new SiteReader(entries);
     const sitePages = site.findPages(mainPath);
     project = sitePages.length > 1
-      ? await buildSiteProject(site, sitePages, file.name, options)
-      : await buildPageProject(site.document(mainPath), file.name, options, zipEntryResolver(entries, mainPath));
+      ? await buildSiteProject(site, sitePages, file.name, options, missing)
+      : await buildPageProject(site.document(mainPath), file.name, options, missing, zipEntryResolver(entries, mainPath));
   } else {
     onProgress?.({ phase: 'parse', message: 'Interpretando la estructura del HTML...', messageKey: 'progress.parseHtmlStructure' });
-    project = await buildPageProject(parseHtml(data), file.name, options, resolveAsset);
+    project = await buildPageProject(parseHtml(data), file.name, options, missing, resolveAsset);
   }
-  return convertProjectToElpx(project, file.name, undefined, onProgress, { renderLatex: true });
+  const result = await convertProjectToElpx(project, file.name, undefined, onProgress, { renderLatex: true });
+  return { ...result, missingImages: [...missing] };
 }
 
 function parseHtml(data: Uint8Array): Document {
@@ -91,13 +98,14 @@ async function buildPageProject(
   document: Document,
   filename: string,
   options: DocxImportOptions,
+  missing: Set<string>,
   resolveAsset?: AssetResolver,
 ): Promise<ImportedProject> {
   // The page's own <title> says more than the file name or «Página 1»: it names
   // the content before the first heading and, with no heading taken as the
   // resource title, the project.
   const pageTitle = titleOf(document);
-  const { html } = await preparePageContent(document, resolveAsset);
+  const { html } = await preparePageContent(document, missing, resolveAsset);
   const project = buildProjectFromHtml(html, filename, options, pageTitle);
   if (pageTitle && project.title === stemOf(filename)) {
     project.title = pageTitle;
@@ -114,6 +122,7 @@ async function buildPageProject(
  */
 async function preparePageContent(
   document: Document,
+  missing: Set<string>,
   resolveAsset?: AssetResolver,
   site?: { pageLink: (href: string) => string | null },
 ): Promise<{ html: string; heading: string }> {
@@ -152,7 +161,7 @@ async function preparePageContent(
       }
     }
   }
-  await embedImages(body, resolveAsset);
+  await embedImages(body, missing, resolveAsset);
   return { html: flattenContent(body), heading };
 }
 
@@ -361,6 +370,7 @@ async function buildSiteProject(
   sitePages: SitePage[],
   filename: string,
   options: DocxImportOptions,
+  missing: Set<string>,
 ): Promise<ImportedProject> {
   // Links between pages become eXeLearning's own, exe-node:<page id>.
   const ids = new Map(sitePages.map(page => [page.path, crypto.randomUUID()]));
@@ -377,7 +387,7 @@ async function buildSiteProject(
     if (siteMenu && site.menuTargets(sitePage.path) === siteMenu) {
       site.menuList(sitePage.path)?.remove();
     }
-    const { html, heading } = await preparePageContent(document, zipEntryResolver(site.entries, sitePage.path), {
+    const { html, heading } = await preparePageContent(document, missing, zipEntryResolver(site.entries, sitePage.path), {
       // A link to a part of the same page has nowhere to go: the ids are not kept.
       pageLink: href => {
         const target = site.pagePath(sitePage.path, href);
@@ -610,7 +620,7 @@ function replaceWithFormula(element: Element, latex: string, display: boolean): 
   element.replaceWith(element.ownerDocument.createTextNode(text));
 }
 
-async function embedImages(root: Element, resolveAsset?: AssetResolver): Promise<void> {
+async function embedImages(root: Element, missing: Set<string>, resolveAsset?: AssetResolver): Promise<void> {
   for (const image of Array.from(root.querySelectorAll('img'))) {
     // Lazy-loading pages put the real address in data-src and a placeholder in src.
     const lazySource = (image.getAttribute('data-src') || '').trim();
@@ -634,6 +644,9 @@ async function embedImages(root: Element, resolveAsset?: AssetResolver): Promise
       continue;
     }
 
+    if (src) {
+      missing.add(src);
+    }
     // A relative path that cannot be read would leave a broken image in the
     // project; its description is still worth keeping.
     const alt = normalizeText(image.getAttribute('alt'));

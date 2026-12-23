@@ -38,6 +38,7 @@ jobs:
       - run: npm run test:primes
       - run: npm run test:markdown
       - run: npm run test:html
+      - run: npm run test:needs
       - run: npm run test:latex
       - run: npm run test:lyx
       - run: npm run test:odt

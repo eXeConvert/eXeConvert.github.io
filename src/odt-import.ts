@@ -450,7 +450,7 @@ function wrap(code: string, format: TextFormat): string {
   return before + FORMAT_TAGS.reduce((out, [key, tag]) => (format[key] ? `<${tag}>${out}</${tag}>` : out), text) + after;
 }
 
-function imageMime(data: Uint8Array): string | null {
+export function imageMime(data: Uint8Array): string | null {
   const head = String.fromCharCode(...data.subarray(0, 12));
   if (head.startsWith('\x89PNG')) return 'image/png';
   if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg';
