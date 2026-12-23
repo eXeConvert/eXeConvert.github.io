@@ -3,21 +3,21 @@ import { version as PKG_VERSION } from '../package.json';
 import {
   buildPdfBlobFromPrintableHtml,
   buildPrintableHtmlDocument,
-  convertElpxToDocx,
   convertHtmlToDocxResult,
   convertElpxToHtml,
-  inspectElpxPages,
+  inspectElpx,
   type ConvertProgress,
   type ElpxExportOptions,
   type ElpxHtmlResult,
   type ElpxPageInfo,
+  type LeftOut,
 } from './converter';
-import { convertDocxToElpx, type DocxImportProgress, type Heading1Mode, type HeadingMode, type InventedTitles } from './docx-import';
+import { convertDocxToElpx, type DocxImportProgress, type Heading1Mode, type HeadingMode } from './docx-import';
 import { convertElpxToMarkdown, type MarkdownImages } from './elpx-markdown';
 import { convertHtmlToElpxProject, countSitePages } from './html-import';
 import { inspectFileNeeds, type FileNeeds, type InspectedKind } from './file-needs';
 import { FORMAT_HELP, type HelpTopic } from './format-help';
-import { detectZipContentKind } from './import-files';
+import { detectZipContentKind, unwrapProject } from './import-files';
 import { convertElpToElpx } from './legacy-elp';
 import { convertMarkdownToElpx } from './markdown-import';
 import { convertPdfResultToElpx, openPdfDialog, type PdfImportResult } from './pdf-import';
@@ -93,6 +93,7 @@ interface CachedElpxHtml {
   pageCount: number;
   title: string;
   language: string;
+  leftOut: LeftOut;
 }
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -288,6 +289,14 @@ app.innerHTML = `
           </p>
         </details>
 
+        <div id="hidden-content-field" class="field" hidden>
+          <span>${t('hidden.title')}</span>
+          <label class="checkbox-row">
+            <input id="include-hidden" type="checkbox" />
+            <span>${t('hidden.include')}</span>
+          </label>
+        </div>
+
         <div id="markdown-images-field" class="field" hidden>
           <span>${t('mdImages.title')}</span>
           ${(['none', 'zip', 'embedded'] as const)
@@ -433,6 +442,8 @@ const pagesAllButton = document.querySelector<HTMLButtonElement>('#pages-all')!;
 const pagesNoneButton = document.querySelector<HTMLButtonElement>('#pages-none')!;
 const outputRadioElements = document.querySelectorAll<HTMLInputElement>('input[name="output-kind"]');
 const structureField = document.querySelector<HTMLDetailsElement>('#structure-field')!;
+const hiddenContentField = document.querySelector<HTMLDivElement>('#hidden-content-field')!;
+const includeHidden = document.querySelector<HTMLInputElement>('#include-hidden')!;
 const markdownImagesField = document.querySelector<HTMLDivElement>('#markdown-images-field')!;
 const legacySaveField = document.querySelector<HTMLDivElement>('#legacy-save-field')!;
 const previewField = document.querySelector<HTMLDivElement>('#preview-field')!;
@@ -493,6 +504,7 @@ let detectedSitePages = 1;
 let fileNeeds: FileNeeds | null = null;
 let selectedElpxPages = new Set<string>();
 let availableElpxPages: ElpxPageInfo[] = [];
+let projectHasHidden = false;
 let pageInspectionSequence = 0;
 let autoPreviewSequence = 0;
 let preparedConversion: PreparedConversion | null = null;
@@ -626,6 +638,19 @@ heading4Mode.addEventListener('change', () => {
   invalidatePreparedConversion();
 });
 
+includeHidden.addEventListener('change', () => {
+  // The hidden pages come and go from the list; the rest keep their mark.
+  for (const page of availableElpxPages.filter(page => page.hidden)) {
+    if (includeHidden.checked) {
+      selectedElpxPages.add(page.id);
+    } else {
+      selectedElpxPages.delete(page.id);
+    }
+  }
+  renderPageSelectionList();
+  invalidatePreparedConversion();
+});
+
 markdownImagesField.addEventListener('change', () => {
   invalidatePreparedConversion();
 });
@@ -640,7 +665,7 @@ for (const radio of outputRadioElements) {
 }
 
 pagesAllButton.addEventListener('click', () => {
-  selectedElpxPages = new Set(availableElpxPages.map(page => page.id));
+  selectedElpxPages = new Set(listedElpxPages().map(page => page.id));
   renderPageSelectionList();
 });
 
@@ -866,8 +891,8 @@ function handleSelectedFile(file: File | null): void {
   }
 
   // A .zip is either an eXeLearning project or a web page with its images, and
-  // only its contents tell which.
-  if (file.name.toLowerCase().endsWith('.zip')) {
+  // only its contents tell which. A project may also come wrapped in a folder.
+  if (/\.(?:zip|elpx?)$/i.test(file.name)) {
     const sequence = autoPreviewSequence;
     selectedKind = null;
     resetDetectedOptions();
@@ -876,6 +901,17 @@ function handleSelectedFile(file: File | null): void {
     void file.arrayBuffer().then(
       buffer => {
         if (sequence !== autoPreviewSequence || selectedFile !== file) {
+          return;
+        }
+        const project = unwrapForReading(new Uint8Array(buffer));
+        if (project) {
+          const { name, type, lastModified } = file;
+          selectedFile = new File([project.data as Uint8Array<ArrayBuffer>], name, { type, lastModified });
+          applySelectedKind(selectedFile, project.kind);
+          return;
+        }
+        if (!isZipName(file.name)) {
+          applySelectedKind(file, kind);
           return;
         }
         const zipKind = detectZipContentKind(new Uint8Array(buffer));
@@ -898,6 +934,15 @@ function handleSelectedFile(file: File | null): void {
 
   detectedSitePages = 1;
   applySelectedKind(file, kind);
+}
+
+function unwrapForReading(data: Uint8Array): ReturnType<typeof unwrapProject> {
+  try {
+    return unwrapProject(data);
+  } catch {
+    // A damaged file is explained when it is read as it is.
+    return null;
+  }
 }
 
 // With a file open, the drop zone shrinks to a bar with its name.
@@ -1123,6 +1168,7 @@ function resetDetectedOptions(): void {
   pageSelectionField.hidden = true;
   structureField.hidden = true;
   legacySaveField.hidden = true;
+  hiddenContentField.hidden = true;
   markdownImagesField.hidden = true;
   previewButton.disabled = true;
   saveIntermediateButton.hidden = true;
@@ -1203,6 +1249,7 @@ function syncOutputControls(): void {
     (selectedKind === 'elp' && outputKind !== 'elpx')
   );
 
+  hiddenContentField.hidden = pageSelectionField.hidden || !projectHasHidden;
   markdownImagesField.hidden = outputKind !== 'markdown';
 }
 
@@ -1531,13 +1578,14 @@ async function inspectSelectedElpxPages(file: File, preservePreparedConversion =
   pageSelectionHelp.textContent = t('pages.help.loading');
 
   try {
-    const pages = await inspectElpxPages(file);
+    const { pages, hasHidden } = await inspectElpx(file);
     if (inspectionId !== pageInspectionSequence) {
       return;
     }
 
     availableElpxPages = pages;
-    selectedElpxPages = new Set(pages.map(page => page.id));
+    projectHasHidden = hasHidden;
+    selectedElpxPages = new Set(listedElpxPages().map(page => page.id));
     renderPageSelectionList();
     if (!preservePreparedConversion) {
       invalidatePreparedConversion();
@@ -1562,6 +1610,10 @@ async function inspectSelectedElpxPages(file: File, preservePreparedConversion =
   }
 }
 
+function listedElpxPages(): ElpxPageInfo[] {
+  return includeHidden.checked ? availableElpxPages : availableElpxPages.filter(page => !page.hidden);
+}
+
 function renderPageSelectionList(): void {
   if (availableElpxPages.length === 0) {
     pageSelectionList.innerHTML = '';
@@ -1569,7 +1621,7 @@ function renderPageSelectionList(): void {
     return;
   }
 
-  pageSelectionList.innerHTML = availableElpxPages
+  pageSelectionList.innerHTML = listedElpxPages()
     .map(page => {
       const checked = selectedElpxPages.has(page.id) ? 'checked' : '';
       const indent = Math.max(0, page.depth - 1) * 18;
@@ -1589,7 +1641,7 @@ function refreshPageSelectionHelp(): void {
   }
 
   const selectedCount = selectedElpxPages.size;
-  pageSelectionHelp.innerHTML = t('pages.help.summary', { selected: selectedCount, total: availableElpxPages.length });
+  pageSelectionHelp.innerHTML = t('pages.help.summary', { selected: selectedCount, total: listedElpxPages().length });
 }
 
 function getSelectedElpxPageIds(): string[] | undefined {
@@ -1602,6 +1654,8 @@ function getSelectedElpxPageIds(): string[] | undefined {
 
 function clearPageSelectionState(): void {
   availableElpxPages = [];
+  projectHasHidden = false;
+  includeHidden.checked = false;
   selectedElpxPages.clear();
   pageSelectionList.innerHTML = '';
   pageSelectionHelp.textContent = t('pages.help');
@@ -1642,7 +1696,7 @@ function computeConversionSignature(): string {
     !selectedPages || selectedPages.length === availableElpxPages.length
       ? 'all'
       : selectedPages.slice().sort().join(',');
-  return [filePart, kindPart, outputPart, headingsPart, markdownPart, pagesPart].join('::');
+  return [filePart, kindPart, outputPart, headingsPart, markdownPart, pagesPart, includeHidden.checked].join('::');
 }
 
 function computeElpxHtmlSignature(file: File, kind: InputKind, mode: 'rendered' | 'static'): string {
@@ -1652,7 +1706,7 @@ function computeElpxHtmlSignature(file: File, kind: InputKind, mode: 'rendered' 
     !selectedPages || selectedPages.length === availableElpxPages.length
       ? 'all'
       : selectedPages.slice().sort().join(',');
-  return [filePart, kind, 'html-base', mode, pagesPart].join('::');
+  return [filePart, kind, 'html-base', mode, pagesPart, includeHidden.checked].join('::');
 }
 
 function readElpxHtml(file: File, options: ElpxExportOptions): Promise<ElpxHtmlResult> {
@@ -1679,7 +1733,15 @@ async function getCachedElpxHtml(
       ? new File([intermediateElpx.blob], intermediateElpx.filename, { type: 'application/zip' })
       : file;
 
-  const result = await readElpxHtml(sourceFile, { selectedPageIds, useRenderedPages: mode === 'rendered' });
+  let leftOut: LeftOut = { activities: [], hidden: false };
+  const result = await readElpxHtml(sourceFile, {
+    selectedPageIds,
+    includeHidden: includeHidden.checked,
+    useRenderedPages: mode === 'rendered',
+    onLeftOut: found => {
+      leftOut = found;
+    },
+  });
 
   cachedElpxHtml = {
     signature,
@@ -1688,6 +1750,7 @@ async function getCachedElpxHtml(
     pageCount: result.pageCount,
     title: result.title,
     language: result.language,
+    leftOut,
   };
   return cachedElpxHtml;
 }
@@ -1826,15 +1889,40 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
     }
 
     const elpxFile = new File([intermediateElpx.blob], intermediateElpx.filename, { type: 'application/zip' });
-    const exported = await exportElpxFile(file, elpxFile, outputKind, signature, { selectedPageIds }, mode =>
+    const exported = await exportProject(file, elpxFile, outputKind, signature, selectedPageIds, mode =>
       getCachedElpxHtml(file, 'elp', selectedPageIds, mode, intermediateElpx),
     );
     return { ...exported, intermediateElpx };
   }
 
-  return exportElpxFile(file, file, getSelectedElpxOutputKind(), signature, { selectedPageIds }, mode =>
+  return exportProject(file, file, getSelectedElpxOutputKind(), signature, selectedPageIds, mode =>
     getCachedElpxHtml(file, 'elpx', selectedPageIds, mode),
   );
+}
+
+/** A project of eXeLearning, with what it may have and a document may not: activities and hidden content. */
+async function exportProject(
+  file: File,
+  elpxFile: File,
+  outputKind: 'docx' | 'odt' | 'markdown' | 'pdf',
+  signature: string,
+  selectedPageIds: string[] | undefined,
+  readHtml: (mode: 'rendered' | 'static') => Promise<CachedElpxHtml>,
+): Promise<PreparedConversion> {
+  let activities: string[] = [];
+  const onLeftOut = (leftOut: LeftOut) => {
+    activities = leftOut.activities;
+  };
+  const options = { selectedPageIds, includeHidden: includeHidden.checked, onLeftOut };
+  const exported = await exportElpxFile(file, elpxFile, outputKind, signature, options, async mode => {
+    const html = await readHtml(mode);
+    onLeftOut(html.leftOut);
+    return html;
+  });
+  const notices = activities.length > 0
+    ? [noticeHtml(t('needs.activitiesTitle'), `<p>${t('needs.activities', { list: shortList(activities) })}</p>`)]
+    : [];
+  return { ...exported, notices };
 }
 
 /** From an .elpx, the user's own or the one made on the way from another format, to a document. */
@@ -1843,7 +1931,7 @@ async function exportElpxFile(
   elpxFile: File,
   outputKind: 'docx' | 'odt' | 'markdown' | 'pdf',
   signature: string,
-  options: { selectedPageIds?: string[]; invented?: InventedTitles },
+  options: Omit<ElpxExportOptions, 'useRenderedPages'>,
   readHtml: (mode: 'rendered' | 'static') => Promise<ElpxHtmlResult>,
 ): Promise<PreparedConversion> {
   if (outputKind === 'markdown') {

@@ -11,6 +11,8 @@ Conversor estático en navegador para transformar proyectos de eXeLearning y con
 - Exporta `.elpx` a `.docx`, `.odt`, `.md` o `.pdf`. El `.md` puede ir sin imágenes, con ellas dentro o en un `.zip` con el `.md` y las imágenes en `img/`.
 - Convierte directamente cualquier formato de entrada a cualquiera de esos cuatro, sin guardar antes el `.elpx` ([ADR 0012](adr/0012-de-cualquier-formato-a-cualquier-otro.md)).
 - En los `.odt`, las fórmulas son fórmulas de LibreOffice, que se pueden editar, tanto al exportar como al importar ([ADR 0013](adr/0013-odt-con-las-formulas-en-starmath.md)).
+- Las preguntas de los juegos, los cuestionarios y demás actividades salen como ejercicios para hacer en papel, sin las respuestas; se avisa de las que solo funcionan en pantalla ([ADR 0016](adr/0016-actividades-como-ejercicios-en-papel.md)).
+- Lo oculto y lo reservado al profesorado se queda fuera si no se pide ([ADR 0017](adr/0017-lo-oculto-fuera-salvo-que-se-pida.md)).
 - En CLI y paquetes nativos, la exportación `.pdf` usa Puppeteer con navegador embebido y MathJax en SVG para mantener fórmulas vectoriales.
 - Importa `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx` y `.pdf` a `.elpx`.
 - Al importar un PDF en la web se abre el conversor de [EdiMarkdown](https://edimarkdown.github.io/): se eligen las páginas, se quitan los encabezados y pies repetidos, se conservan las imágenes y, si hay páginas escaneadas, se puede aplicar OCR; una vista previa enseña el resultado antes de crear el proyecto. Se recupera el contenido (texto, títulos, listas, tablas con líneas, imágenes y notas al pie), no el diseño. Las notas quedan al final de la sección que las cita. El conversor (unos 34 MB) solo se descarga al abrir un PDF ([ADR 0007](adr/0007-importar-pdf-con-el-conversor-de-edimarkdown.md)). La versión de terminal usa el mismo conversor, con las opciones como parámetros: `--pages 1-3,5`, `--keep-headers`, `--no-images`, `--ocr` y `--ocr-lang spa|cat|eng|glg|eus`; los datos del idioma del OCR se descargan la primera vez ([ADR 0008](adr/0008-importar-pdf-tambien-en-la-version-de-terminal.md)).
@@ -99,10 +101,11 @@ npm run cli -- inspect proyecto.elpx --json
 
 Opciones principales:
 
-- `inspect <archivo.elpx>`: muestra la estructura de páginas.
+- `inspect <archivo.elpx>`: muestra la estructura de páginas de un `.elpx` o un `.elp`, con las ocultas marcadas.
 - `--json`: salida pensada para scripts.
 - `--pages 1,2.1`: exporta solo esas páginas de un `.elpx`.
 - `--page-id <id>` / `--page-ids a,b,c`: selección por IDs internos.
+- `--include-hidden`: exporta también lo oculto y lo reservado al profesorado.
 - `--h1`, `--h2`, `--h3`, `--h4`: controlan cómo se interpreta la estructura al importar `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx` o `.pdf`. Si el resultado no es un `.elpx`, solo cambia el nivel de los títulos.
 - `--pages 1-3,5` (en un `.pdf`), `--keep-headers`, `--no-images`, `--ocr`, `--ocr-lang <código>`: opciones de la importación de PDF.
 

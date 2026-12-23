@@ -25,6 +25,7 @@ import {
   type MathComponent,
   type ParagraphChild,
 } from 'docx';
+import { DOMParser as XmldomParser } from '@xmldom/xmldom';
 import { unzipSync } from 'fflate';
 import htmlToPdfmake from 'html-to-pdfmake';
 import { MathMLToLaTeX } from 'mathml-to-latex';
@@ -35,7 +36,9 @@ import mammoth from 'mammoth';
 import pdfMake from 'pdfmake/build/pdfmake.js';
 // @ts-expect-error virtual font bundle import without stable typings
 import pdfFonts from 'pdfmake/build/vfs_fonts.js';
+import { printActivities, type PrintedActivity } from './activities.js';
 import type { InventedTitles } from './docx-import.js';
+import { isNodeLikeRuntime } from './exe-bundles.js';
 
 export interface ConvertProgress {
   phase: 'read' | 'parse' | 'filter' | 'render' | 'docx' | 'pdf';
@@ -67,11 +70,25 @@ export interface ElpxPageInfo {
   parentId: string | null;
   title: string;
   depth: number;
+  /** Hidden in eXeLearning, by itself or by a page above it (ADR 0017). */
+  hidden: boolean;
+}
+
+/** What the project has and the document does not. */
+export interface LeftOut {
+  /** The activities that cannot be put on paper, whole or in part, by the title of their block. */
+  activities: string[];
+  /** Something hidden, or kept for teachers. */
+  hidden: boolean;
 }
 
 export interface ElpxExportOptions {
+  /** A hidden page is exported when it is named here. */
   selectedPageIds?: string[];
   useRenderedPages?: boolean;
+  /** Also what is hidden or kept for teachers in eXeLearning (ADR 0017). */
+  includeHidden?: boolean;
+  onLeftOut?: (leftOut: LeftOut) => void;
   /** Titles made up by the importer of another format, which the document must not carry (ADR 0012). */
   invented?: InventedTitles;
 }
@@ -91,6 +108,15 @@ interface ParsedPage {
   order: number;
   depth: number;
   contentHtml: string;
+  hidden: boolean;
+  /** Something in it was hidden and has been left out. */
+  hiddenLeftOut: boolean;
+  unprintedActivities: string[];
+  /**
+   * The page eXeLearning exported is not to be used instead of contentHtml: it
+   * carries what was left out, or the board of a game where its questions go.
+   */
+  ownContentOnly: boolean;
 }
 
 interface AssetEntry {
@@ -188,8 +214,9 @@ export async function convertElpxToDocx(
   const entries = unzipSync(input);
 
   onProgress?.({ phase: 'parse', message: 'Analizando content.xml...', messageKey: 'progress.parseContentXml' });
-  const project = parseProject(entries, options?.invented);
-  const scopedProject = scopeProjectToSelection(project, options?.selectedPageIds);
+  const project = await parseProject(entries, options);
+  const scopedProject = scopeProjectToSelection(project, options);
+  options?.onLeftOut?.(findLeftOut(project, scopedProject, options));
   const assets = collectAssets(entries);
 
   onProgress?.({ phase: 'filter', message: 'Aplicando selección de páginas...', messageKey: 'progress.filterPages' });
@@ -221,8 +248,9 @@ export async function convertElpxToHtml(
   const entries = unzipSync(input);
 
   onProgress?.({ phase: 'parse', message: 'Analizando content.xml...', messageKey: 'progress.parseContentXml' });
-  const project = parseProject(entries, options?.invented);
-  const scopedProject = scopeProjectToSelection(project, options?.selectedPageIds);
+  const project = await parseProject(entries, options);
+  const scopedProject = scopeProjectToSelection(project, options);
+  options?.onLeftOut?.(findLeftOut(project, scopedProject, options));
   const assets = collectAssets(entries);
 
   onProgress?.({ phase: 'filter', message: 'Aplicando selección de páginas...', messageKey: 'progress.filterPages' });
@@ -2368,17 +2396,21 @@ export async function inspectElpxPages(file: File): Promise<ElpxPageInfo[]> {
  * is what tells a caller whether the project comes from a release newer than the
  * vendored runtime, in which case the conversion may not know every element.
  */
-export async function inspectElpx(file: File): Promise<{ exeVersion: string | null; pages: ElpxPageInfo[] }> {
+export async function inspectElpx(
+  file: File,
+): Promise<{ exeVersion: string | null; pages: ElpxPageInfo[]; hasHidden: boolean }> {
   const input = new Uint8Array(await file.arrayBuffer());
   const entries = unzipSync(input);
-  const project = parseProject(entries);
+  const project = await parseProject(entries, { contentOnly: true });
   return {
     exeVersion: project.exeVersion,
+    hasHidden: project.pages.some(page => page.hidden || page.hiddenLeftOut),
     pages: project.pages.map(page => ({
       id: page.id,
       parentId: page.parentId,
       title: page.title,
       depth: page.depth,
+      hidden: page.hidden,
     })),
   };
 }
@@ -2499,7 +2531,14 @@ export function buildMathEnabledSourcePreviewHtml(htmlDocument: string, title: s
 </html>`;
 }
 
-function parseProject(entries: Record<string, Uint8Array>, invented?: InventedTitles): ParsedProject {
+interface ParseOptions {
+  invented?: InventedTitles;
+  includeHidden?: boolean;
+  /** Without turning the activities into exercises, when only the structure is wanted. */
+  contentOnly?: boolean;
+}
+
+async function parseProject(entries: Record<string, Uint8Array>, options: ParseOptions = {}): Promise<ParsedProject> {
   const contentEntry = entries['content.xml'];
   if (!contentEntry) {
     throw new Error('No se ha encontrado content.xml. Esta versión inicial solo soporta ELPX modernos de eXeLearning 4.');
@@ -2507,8 +2546,7 @@ function parseProject(entries: Record<string, Uint8Array>, invented?: InventedTi
 
   const xml = decodeUtf8(contentEntry);
   const xmlDoc = new DOMParser().parseFromString(xml, 'application/xml');
-  const parserError = xmlDoc.querySelector('parsererror');
-  if (parserError) {
+  if (xmlDoc.querySelector('parsererror') || !isWellFormedXml(xml)) {
     throw new Error('El content.xml no se ha podido interpretar correctamente.');
   }
 
@@ -2518,20 +2556,75 @@ function parseProject(entries: Record<string, Uint8Array>, invented?: InventedTi
   const language = findPropertyValue(xmlDoc, 'pp_lang') || 'es';
   const navStructures = Array.from(xmlDoc.getElementsByTagName('odeNavStructure'));
 
-  const pages = navStructures
-    .map(node => parsePageNode(node, invented))
-    .filter((page): page is ParsedPage => page !== null);
+  const components = options.contentOnly ? [] : Array.from(xmlDoc.getElementsByTagName('odeComponent'));
+  const printed = await printActivities(
+    components.map(component => ({
+      type: getDirectText(component, 'odeIdeviceTypeName') || '',
+      html: getDirectText(component, 'htmlView') || '',
+      json: getDirectText(component, 'jsonProperties') || '',
+    })),
+    language,
+  );
+  const activities = new Map(components.map((component, index) => [component, printed[index]]));
+
+  const pages = sortPagesHierarchically(
+    navStructures
+      .map(node => parsePageNode(node, activities, options))
+      .filter((page): page is ParsedPage => page !== null),
+  );
+  // As in eXeLearning: a hidden page hides the ones below it, and the first one always shows.
+  const hidden = new Set<string>();
+  pages.forEach((page, index) => {
+    page.hidden = index > 0 && (page.hidden || hidden.has(page.parentId ?? ''));
+    if (page.hidden) hidden.add(page.id);
+  });
 
   return {
     title,
     subtitle,
     language,
     exeVersion,
-    pages: sortPagesHierarchically(pages),
+    pages,
   };
 }
 
-function parsePageNode(node: Element, invented?: InventedTitles): ParsedPage | null {
+/** The DOM of the command line reads broken XML without a word, up to where it can. */
+function isWellFormedXml(xml: string): boolean {
+  if (!isNodeLikeRuntime()) {
+    return true;
+  }
+  let wellFormed = xml.trim() !== '';
+  const fail = (message: string) => {
+    // An entity of its own, which eXeLearning puts up with too, leaves the rest readable.
+    wellFormed &&= /entity not found/.test(message);
+  };
+  if (wellFormed) {
+    try {
+      const parsed = new XmldomParser({ errorHandler: { warning: fail, error: fail, fatalError: fail } })
+        .parseFromString(xml, 'application/xml');
+      wellFormed &&= Boolean(parsed?.documentElement);
+    } catch {
+      return false;
+    }
+  }
+  return wellFormed;
+}
+
+/** Whether a page, a block or an iDevice is hidden, or kept for teachers. */
+function isKeptBack(node: Element, properties: string, property: string): boolean {
+  const values = new Map(
+    getDirectChildren(node, properties)
+      .flatMap(group => getDirectChildren(group, property))
+      .map(entry => [getDirectText(entry, 'key'), getDirectText(entry, 'value')]),
+  );
+  return values.get('visibility') === 'false' || values.get('teacherOnly') === 'true' || values.get('visibilityType') === 'teacher';
+}
+
+function parsePageNode(
+  node: Element,
+  activities: ReadonlyMap<Element, PrintedActivity>,
+  { invented, includeHidden }: ParseOptions,
+): ParsedPage | null {
   const id = getDirectText(node, 'odePageId');
   if (!id) {
     return null;
@@ -2545,7 +2638,14 @@ function parsePageNode(node: Element, invented?: InventedTitles): ParsedPage | n
     .sort((a, b) => getOrder(a, 'odePagStructureOrder') - getOrder(b, 'odePagStructureOrder'));
 
   const fragments: string[] = [];
+  const unprintedActivities: string[] = [];
+  let hiddenLeftOut = false;
+  let hasExercises = false;
   for (const pageStructure of pageStructures) {
+    if (!includeHidden && isKeptBack(pageStructure, 'odePagStructureProperties', 'odePagStructureProperty')) {
+      hiddenLeftOut = true;
+      continue;
+    }
     const blockTitle = invented?.ids.has(getDirectText(pageStructure, 'odeBlockId') || '')
       ? ''
       : normalizeWhitespace(getDirectText(pageStructure, 'blockName') || '');
@@ -2555,9 +2655,19 @@ function parsePageNode(node: Element, invented?: InventedTitles): ParsedPage | n
 
     const blockFragments: string[] = [];
     for (const component of components) {
-      const htmlView = getDirectText(component, 'htmlView');
-      if (htmlView) {
-        blockFragments.push(htmlView);
+      const forTeachers = /"visibilityType"\s*:\s*"teacher"/.test(getDirectText(component, 'jsonProperties') || '');
+      if (!includeHidden && (forTeachers || isKeptBack(component, 'odeComponentsProperties', 'odeComponentsProperty'))) {
+        hiddenLeftOut = true;
+        continue;
+      }
+      const activity = activities.get(component);
+      if (activity?.incomplete) {
+        unprintedActivities.push(blockTitle || title);
+      }
+      hasExercises ||= Boolean(activity?.html);
+      const html = activity?.html || getDirectText(component, 'htmlView');
+      if (html) {
+        blockFragments.push(html);
       }
     }
 
@@ -2585,6 +2695,10 @@ function parsePageNode(node: Element, invented?: InventedTitles): ParsedPage | n
     order,
     depth: 1,
     contentHtml: fragments.join('\n'),
+    hidden: isKeptBack(node, 'odeNavStructureProperties', 'odeNavStructureProperty'),
+    hiddenLeftOut,
+    unprintedActivities,
+    ownContentOnly: hiddenLeftOut || hasExercises,
   };
 }
 
@@ -2606,7 +2720,7 @@ async function buildHtmlDocument(
       const originalHtml = page.contentHtml || '';
       const renderedHtml =
         exportedPagesById?.get(page.id) || (typeof sourceIndex === 'number' ? (exportedPagesInSourceOrder[sourceIndex] || '') : '');
-      const sourceHtml = choosePreferredPageSource(originalHtml, renderedHtml);
+      const sourceHtml = page.ownContentOnly ? originalHtml : choosePreferredPageSource(originalHtml, renderedHtml);
       const content = sanitizeHtmlFragment(sourceHtml, assets, page.depth);
       if (!content.trim()) {
         return '';
@@ -2733,9 +2847,20 @@ function hasMeaningfulPageSource(html: string): boolean {
   return text.length >= 24;
 }
 
-function scopeProjectToSelection(project: ParsedProject, selectedPageIds?: string[]): ParsedProject {
+function findLeftOut(project: ParsedProject, scoped: ParsedProject, options: ElpxExportOptions): LeftOut {
+  const everyPage = !options.selectedPageIds?.length;
+  return {
+    activities: scoped.pages.flatMap(page => page.unprintedActivities),
+    hidden:
+      !options.includeHidden &&
+      (scoped.pages.some(page => page.hiddenLeftOut) || (everyPage && project.pages.some(page => page.hidden))),
+  };
+}
+
+function scopeProjectToSelection(project: ParsedProject, options: ElpxExportOptions = {}): ParsedProject {
+  const { selectedPageIds, includeHidden } = options;
   if (!selectedPageIds || selectedPageIds.length === 0) {
-    return project;
+    return includeHidden ? project : { ...project, pages: project.pages.filter(page => !page.hidden) };
   }
 
   const selectedSet = new Set(selectedPageIds);
@@ -4001,34 +4126,40 @@ function convertListItem(
   const blocks: Array<Paragraph | Table> = [];
   const prefix = listType === 'ol' ? `${itemIndex}. ` : `${'  '.repeat(listDepth)}• `;
 
-  const inlineNodes = Array.from(node.childNodes).filter(
-    child => !(child instanceof HTMLElement) || !['ul', 'ol', 'table'].includes(child.tagName.toLowerCase()),
-  );
-  const paragraphChildren = inlineNodes.flatMap(child => inlineChildrenFromNode(child));
+  let first = true;
+  let runs: ParagraphChild[] = [];
 
-  if (paragraphChildren.length > 0) {
-    blocks.push(
-      new Paragraph({
-        children: [new TextRun(prefix), ...paragraphChildren],
-        spacing: { after: 80 },
-      }),
-    );
-  }
-
-  for (const child of Array.from(node.children)) {
-    const tag = child.tagName.toLowerCase();
-    if (!['ul', 'ol', 'table'].includes(tag)) {
-      continue;
+  const flush = () => {
+    if (runs.length > 0) {
+      blocks.push(new Paragraph({ children: first ? [new TextRun(prefix), ...runs] : runs, spacing: { after: 80 } }));
+      first = false;
     }
-
-    blocks.push(
-      ...convertBlockNode(child, {
-        listDepth: listDepth + 1,
-        listType: tag === 'ul' || tag === 'ol' ? (tag as 'ul' | 'ol') : listType,
-        orderedIndex: 1,
-      }),
-    );
-  }
+    runs = [];
+  };
+  // An item may hold several paragraphs, and lists of its own at any depth.
+  const walk = (container: Element) => {
+    for (const child of Array.from(container.childNodes)) {
+      const tag = child instanceof HTMLElement ? child.tagName.toLowerCase() : '';
+      if (tag === 'ul' || tag === 'ol' || tag === 'table') {
+        flush();
+        blocks.push(
+          ...convertBlockNode(child, { listDepth: listDepth + 1, listType: tag === 'table' ? listType : tag, orderedIndex: 1 }),
+        );
+      } else if (tag === 'section' || isStructuralBlockContainer(tag)) {
+        flush();
+        walk(child as Element);
+        flush();
+      } else if (tag === 'p') {
+        flush();
+        runs = inlineChildrenFromNode(child);
+        flush();
+      } else if (runs.length > 0 || !isIgnorableInlineWhitespace(child)) {
+        runs.push(...inlineChildrenFromNode(child));
+      }
+    }
+  };
+  walk(node);
+  flush();
 
   return blocks;
 }
@@ -4190,8 +4321,11 @@ function buildImageRun(node: HTMLElement): ImageRun | null {
     return null;
   }
 
-  const width = clampImageDimension(Number.parseInt(node.getAttribute('width') || '', 10) || parsed.width || 200);
-  const height = clampImageDimension(Number.parseInt(node.getAttribute('height') || '', 10) || parsed.height || 60);
+  const askedWidth = Number.parseInt(node.getAttribute('width') || '', 10) || parsed.width || 200;
+  const askedHeight = Number.parseInt(node.getAttribute('height') || '', 10) || parsed.height || 60;
+  const shrink = Math.min(1, (Number(node.getAttribute('data-max-width')) || Infinity) / askedWidth);
+  const width = clampImageDimension(Math.round(askedWidth * shrink));
+  const height = clampImageDimension(Math.round(askedHeight * shrink));
 
   if (parsed.mime === 'image/svg+xml') {
     return null;

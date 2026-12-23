@@ -9,8 +9,10 @@ import {
   buildPdfBlobFromPrintableHtml,
   convertElpxToDocx,
   convertElpxToHtml,
+  type ElpxExportOptions,
+  type ElpxPageInfo,
+  type LeftOut,
   inspectElpx,
-  inspectElpxPages,
 } from '../src/converter.js';
 import { convertDocxToElpx, type DocxImportOptions, type InventedTitles } from '../src/docx-import.js';
 import { convertElpxToOdt, ODT_MIME } from '../src/odt-export.js';
@@ -18,7 +20,7 @@ import { convertOdtToElpx, OdtImportError } from '../src/odt-import.js';
 import { convertElpxToMarkdown } from '../src/elpx-markdown.js';
 import { convertHtmlToElpxProject } from '../src/html-import.js';
 import { convertLatexToElpx } from '../src/latex-import.js';
-import { detectZipContentKind, type AssetResolver } from '../src/import-files.js';
+import { detectZipContentKind, unwrapProject, type AssetResolver } from '../src/import-files.js';
 import { convertElpToElpx } from '../src/legacy-elp.js';
 import { convertMarkdownToElpx } from '../src/markdown-import.js';
 import { convertPdfResultToElpx } from '../src/pdf-markdown.js';
@@ -32,6 +34,7 @@ type InspectPage = {
   parentId: string | null;
   title: string;
   depth: number;
+  hidden: boolean;
   ref: string;
 };
 
@@ -66,6 +69,7 @@ type ParsedArgs = {
   pageIds: string[];
   keepHeaders: boolean;
   noImages: boolean;
+  includeHidden: boolean;
   ocr: boolean;
   ocrLang?: string;
 };
@@ -125,6 +129,10 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pageId': 'Exporta solo el identificador interno de página indicado (repetible)',
     'help.option.pageIds': 'Exporta solo los identificadores internos de página indicados',
     'help.option.images': 'Mantiene imágenes embebidas al exportar a Markdown. Para tenerlas en archivos aparte, usa una salida .zip',
+    'help.option.includeHidden': 'Exporta también lo oculto y lo reservado al profesorado en un proyecto de eXeLearning',
+    'warn.hiddenLeftOut': 'Aviso: {file} tiene contenido oculto o reservado al profesorado, que se ha dejado fuera. Para incluirlo, añade --include-hidden.',
+    'warn.activitiesLeftOut': 'Aviso: actividades de {file} que no se pueden pasar a un documento, enteras o en parte: {list}',
+    'inspect.hidden': '(oculta)',
     'help.option.keepHeaders': 'Al importar un .pdf, conserva los encabezados y pies que se repiten en las páginas',
     'help.option.noImages': 'Al importar un .pdf, deja fuera las imágenes y las fórmulas detectadas como imagen',
     'help.option.ocr': 'Al importar un .pdf, aplica OCR a las páginas escaneadas (la primera vez descarga los datos del idioma)',
@@ -208,6 +216,10 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pageId': 'Exporta només l’identificador intern de pàgina indicat (repetible)',
     'help.option.pageIds': 'Exporta només els identificadors interns de pàgina indicats',
     'help.option.images': 'Manté les imatges incrustades en exportar a Markdown. Per tenir-les en fitxers a part, fes servir una sortida .zip',
+    'help.option.includeHidden': 'Exporta també el que està ocult i el que està reservat al professorat en un projecte d’eXeLearning',
+    'warn.hiddenLeftOut': 'Avís: {file} té contingut ocult o reservat al professorat, que s’ha deixat fora. Per incloure’l, afegeix --include-hidden.',
+    'warn.activitiesLeftOut': 'Avís: activitats de {file} que no es poden passar a un document, senceres o en part: {list}',
+    'inspect.hidden': '(oculta)',
     'help.option.keepHeaders': 'En importar un .pdf, conserva els encapçalaments i peus que es repeteixen a les pàgines',
     'help.option.noImages': 'En importar un .pdf, deixa fora les imatges i les fórmules detectades com a imatge',
     'help.option.ocr': 'En importar un .pdf, aplica OCR a les pàgines escanejades (la primera vegada baixa les dades de l’idioma)',
@@ -291,6 +303,10 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pageId': 'Export only the given internal page id (repeatable)',
     'help.option.pageIds': 'Export only the given internal page ids',
     'help.option.images': 'Keep embedded images when exporting to Markdown. To have them as separate files, use a .zip output',
+    'help.option.includeHidden': 'Also export what is hidden or kept for teachers in an eXeLearning project',
+    'warn.hiddenLeftOut': 'Warning: {file} has content that is hidden or kept for teachers, which was left out. To include it, add --include-hidden.',
+    'warn.activitiesLeftOut': 'Warning: activities of {file} that cannot go in a document, in whole or in part: {list}',
+    'inspect.hidden': '(hidden)',
     'help.option.keepHeaders': 'When importing a .pdf, keep the headers and footers repeated on its pages',
     'help.option.noImages': 'When importing a .pdf, leave out images and formulas detected as images',
     'help.option.ocr': 'When importing a .pdf, apply OCR to scanned pages (downloads the language data the first time)',
@@ -439,6 +455,7 @@ ${t('help.options')}:
   --page-id <id>          ${t('help.option.pageId')}
   --page-ids a,b,c        ${t('help.option.pageIds')}
   --images                ${t('help.option.images')}
+  --include-hidden        ${t('help.option.includeHidden')}
   --keep-headers          ${t('help.option.keepHeaders')}
   --no-images             ${t('help.option.noImages')}
   --ocr                   ${t('help.option.ocr')}
@@ -457,6 +474,7 @@ ${t('help.examples')}:
   execonvert notes.md notes.elpx --h1 resource-title --h2 subpage --h3 idevice
   execonvert project.elpx project.docx --pages 1,2.1
   execonvert project.elpx project.pdf --pages 1,2.1
+  execonvert project.elpx teacher.docx --include-hidden
   execonvert page.html page.elpx --h1 resource-title --h2 subpage
   execonvert notes.tex notes.elpx
   execonvert notes.lyx notes.elpx
@@ -488,6 +506,7 @@ function parseArgs(argv: string[], t: CliTranslator['t'], locale: Locale): Parse
     pageIds: [],
     keepHeaders: false,
     noImages: false,
+    includeHidden: false,
     ocr: false,
   };
 
@@ -620,6 +639,9 @@ function parseOptionFlags(args: string[], defaults: ParsedArgs, t: CliTranslator
       case '--no-images':
         options.noImages = true;
         break;
+      case '--include-hidden':
+        options.includeHidden = true;
+        break;
       case '--ocr':
         options.ocr = true;
         break;
@@ -741,7 +763,8 @@ async function detectInputFormat(filePath: string, t: CliTranslator['t']): Promi
   if (format !== 'zip') {
     return format;
   }
-  const kind = detectZipContentKind(new Uint8Array(await readFile(resolve(filePath))));
+  const data = new Uint8Array(await readFile(resolve(filePath)));
+  const kind = unwrapProject(data)?.kind ?? detectZipContentKind(data);
   if (!kind) {
     throw new Error(t('error.unrecognizedZip', { file: basename(filePath) }));
   }
@@ -766,10 +789,11 @@ function diskAssetResolver(inputPath: string): AssetResolver {
   };
 }
 
-async function readInputFile(path: string, mime: string): Promise<File> {
+async function readInputFile(path: string, format: FileFormat): Promise<File> {
   const resolved = resolve(path);
   const data = await readFile(resolved);
-  return new File([data], basename(resolved), { type: mime });
+  const project = format === 'elpx' || format === 'elp' ? unwrapProject(data)?.data : undefined;
+  return new File([(project ?? data) as Uint8Array<ArrayBuffer>], basename(resolved), { type: buildMime(format) });
 }
 
 async function writeBlob(path: string, blob: Blob): Promise<void> {
@@ -814,7 +838,7 @@ function progressLogger(progress: ProgressLike, i18n: CliTranslator): void {
   stderr.write(`[${progress.phase}] ${localizedMessage}\n`);
 }
 
-function buildPageRefs(pages: Array<{ id: string; parentId: string | null; title: string; depth: number }>): InspectPage[] {
+function buildPageRefs(pages: ElpxPageInfo[]): InspectPage[] {
   const baseDepth = pages.length > 0 ? Math.min(...pages.map(page => page.depth)) : 0;
   const counters: number[] = [];
   return pages.map(page => {
@@ -849,14 +873,24 @@ function printInspectText(pages: InspectPage[]): void {
   const baseDepth = pages.length > 0 ? Math.min(...pages.map(page => page.depth)) : 0;
   for (const page of pages) {
     const indent = '  '.repeat(Math.max(0, page.depth - baseDepth));
-    stdout.write(`${page.ref} ${indent}${page.title}\n`);
+    const mark = page.hidden ? ` ${currentCliTranslator.t('inspect.hidden')}` : '';
+    stdout.write(`${page.ref} ${indent}${page.title}${mark}\n`);
   }
 }
 
 async function runInspect(inputPath: string, json: boolean): Promise<void> {
   installCliRuntime();
-  const inputFile = await readInputFile(inputPath, buildMime('elpx'));
+  const format = await detectInputFormat(inputPath, currentCliTranslator.t);
+  let inputFile = await readInputFile(inputPath, format);
+  if (format === 'elp') {
+    const { blob, filename } = await convertElpToElpx(inputFile);
+    inputFile = new File([blob], filename, { type: buildMime('elpx') });
+  }
   const inspection = await inspectElpx(inputFile);
+  if (format === 'elp') {
+    // It would be the release that has just converted it, not the one that wrote it.
+    inspection.exeVersion = null;
+  }
   const pages = buildPageRefs(inspection.pages);
 
   if (json) {
@@ -1028,23 +1062,22 @@ async function exportElpx(
   elpx: File,
   outputFormat: FileFormat,
   outputPath: string,
-  options: { selectedPageIds?: string[]; includeImages: boolean; invented?: InventedTitles },
+  { includeImages, ...options }: ElpxExportOptions & { includeImages: boolean },
   i18n: CliTranslator,
 ): Promise<{ blob: Blob; pageCount: number }> {
   const onProgress = (progress: ProgressLike) => progressLogger(progress, i18n);
-  const { selectedPageIds, includeImages, invented } = options;
   if (outputFormat === 'docx') {
-    return convertElpxToDocx(elpx, { selectedPageIds, invented }, onProgress);
+    return convertElpxToDocx(elpx, options, onProgress);
   }
   if (outputFormat === 'odt') {
-    return convertElpxToOdt(elpx, { selectedPageIds, invented }, onProgress);
+    return convertElpxToOdt(elpx, options, onProgress);
   }
   if (outputFormat === 'markdown') {
     const zipped = extname(outputPath).toLowerCase() === '.zip';
     const images = zipped ? 'zip' : includeImages ? 'embedded' : 'none';
-    return convertElpxToMarkdown(elpx, { images, selectedPageIds, invented }, onProgress);
+    return convertElpxToMarkdown(elpx, { images, ...options }, onProgress);
   }
-  const html = await convertElpxToHtml(elpx, { selectedPageIds, invented, useRenderedPages: false }, onProgress);
+  const html = await convertElpxToHtml(elpx, { ...options, useRenderedPages: false }, onProgress);
   const title = basename(outputPath);
   const blob = await buildPdfBlobFromPrintableHtml(buildPrintableHtmlDocument(html.html, { title }), { title }, onProgress);
   return { blob, pageCount: html.pageCount };
@@ -1066,7 +1099,7 @@ async function runConvert(args: ParsedArgs): Promise<void> {
   }
   validateStructure({ h1: args.h1, h2: args.h2, h3: args.h3, h4: args.h4 }, i18n.t);
 
-  const inputFile = await readInputFile(inputPath, buildMime(inputFormat));
+  const inputFile = await readInputFile(inputPath, inputFormat);
   const summary = { input: resolve(inputPath), output: resolve(outputPath), inputFormat, outputFormat };
   let elpx = inputFile;
   let imported: ImportedElpx | undefined;
@@ -1086,13 +1119,29 @@ async function runConvert(args: ParsedArgs): Promise<void> {
   // In a .pdf, --pages has already chosen among the pages of the PDF itself.
   const pageRefs = inputFormat === 'pdf' ? [] : args.pages;
   const selectedPageIds = await loadSelectedPageIds(elpx, pageRefs, args.pageIds);
+  let leftOut: LeftOut = { activities: [], hidden: false };
   const { blob, pageCount } = await exportElpx(elpx, outputFormat, outputPath, {
     selectedPageIds: selectedPageIds.length > 0 ? selectedPageIds : undefined,
     includeImages: args.includeImages,
+    includeHidden: args.includeHidden,
     invented: imported?.invented,
+    onLeftOut: found => {
+      leftOut = found;
+    },
   }, i18n);
   await writeBlob(outputPath, blob);
-  printConvertResult(args.json, { ...summary, pageCount, ...imported?.details }, i18n.t);
+  // Only a project of eXeLearning has activities, or anything hidden.
+  const isProject = inputFormat === 'elpx' || inputFormat === 'elp';
+  if (isProject && !args.json) {
+    const file = basename(inputPath);
+    if (leftOut.hidden) {
+      stderr.write(`${i18n.t('warn.hiddenLeftOut', { file })}\n`);
+    }
+    if (leftOut.activities.length > 0) {
+      stderr.write(`${i18n.t('warn.activitiesLeftOut', { file, list: leftOut.activities.join(', ') })}\n`);
+    }
+  }
+  printConvertResult(args.json, { ...summary, pageCount, ...imported?.details, ...(isProject ? { leftOut } : {}) }, i18n.t);
 }
 
 // Only newer projects are worth a warning: older ones convert fine, as every
@@ -1115,7 +1164,7 @@ async function loadSelectedPageIds(inputFile: File, pageRefs: string[], pageIds:
     return [];
   }
 
-  const pages = buildPageRefs(await inspectElpxPages(inputFile));
+  const pages = buildPageRefs((await inspectElpx(inputFile)).pages);
   return resolveSelectedPageIds(pages, pageRefs, pageIds);
 }
 

@@ -2,16 +2,13 @@ import { strToU8, zipSync } from 'fflate';
 import TurndownService from 'turndown';
 // @ts-expect-error turndown-plugin-gfm does not ship TypeScript declarations.
 import { gfm } from 'turndown-plugin-gfm';
-import { convertElpxToHtml, type ConvertProgress } from './converter.js';
-import type { InventedTitles } from './docx-import.js';
+import { convertElpxToHtml, type ConvertProgress, type ElpxExportOptions } from './converter.js';
 
 /** Left out, written inside the .md itself, or in a .zip with the .md and its images. */
 export type MarkdownImages = 'none' | 'embedded' | 'zip';
 
-export interface MarkdownExportOptions {
+export interface MarkdownExportOptions extends Omit<ElpxExportOptions, 'useRenderedPages'> {
   images: MarkdownImages;
-  selectedPageIds?: string[];
-  invented?: InventedTitles;
 }
 
 export interface MarkdownExportResult {
@@ -28,13 +25,13 @@ export async function convertElpxToMarkdown(
   options: MarkdownExportOptions,
   onProgress?: (progress: ConvertProgress) => void,
 ): Promise<MarkdownExportResult> {
+  const { images: _images, ...exportOptions } = options;
   const htmlResult = await convertElpxToHtml(
     file,
     {
-      selectedPageIds: options.selectedPageIds,
+      ...exportOptions,
       // Markdown should be generated from the stable exported source, not from rendered browser output.
       useRenderedPages: false,
-      invented: options.invented,
     },
     onProgress,
   );

@@ -96,7 +96,8 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
       summary: 'Sin preparar nada',
       points: [
         'Se abren tal cual, con sus imágenes.',
-        'Al pasar a <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> o <code>.md</code>, los juegos y las actividades interactivas dejan de funcionar: queda su contenido.',
+        'Al pasar a <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> o <code>.md</code>, los juegos y las actividades salen como ejercicios para hacer en papel, sin las respuestas. Unas pocas que solo funcionan en pantalla, como el puzle o el vídeo interactivo, se quedan fuera, y se avisa.',
+        'Lo oculto y lo reservado al profesorado no sale si no marcas la casilla para incluirlo.',
         'Al pasar a <code>.md</code>, las imágenes se quedan fuera si no eliges incluirlas, por ejemplo en un <code>.zip</code>.',
       ],
     },
@@ -193,7 +194,8 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
       summary: 'Sense preparar res',
       points: [
         'S’obren tal com són, amb les seves imatges.',
-        'En passar a <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> o <code>.md</code>, els jocs i les activitats interactives deixen de funcionar: en queda el contingut.',
+        'En passar a <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> o <code>.md</code>, els jocs i les activitats surten com a exercicis per fer en paper, sense les respostes. Unes poques que només funcionen en pantalla, com el trencaclosques o el vídeo interactiu, queden fora, i se n’avisa.',
+        'El que està ocult i el que està reservat al professorat no surt si no marques la casella per incloure-ho.',
         'En passar a <code>.md</code>, les imatges queden fora si no tries incloure-les, per exemple en un <code>.zip</code>.',
       ],
     },
@@ -290,7 +292,8 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
       summary: 'No preparation',
       points: [
         'They are opened as they are, with their images.',
-        'In <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> or <code>.md</code>, games and interactive activities stop working: their content stays.',
+        'In <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> or <code>.md</code>, games and activities come out as exercises to do on paper, without the answers. A few that only work on screen, such as the puzzle or the interactive video, are left out, and you are told.',
+        'What is hidden or kept for teachers is left out unless you tick the box to include it.',
         'In <code>.md</code>, images are left out unless you choose to include them, for example in a <code>.zip</code>.',
       ],
     },

@@ -461,7 +461,8 @@ class OdtWriter {
     const asked = { width: pixels(element.getAttribute('width')), height: pixels(element.getAttribute('height')) };
     const width = asked.width || (asked.height ? (asked.height * natural.width) / natural.height : natural.width);
     const height = asked.height && asked.width ? asked.height : (width * natural.height) / natural.width;
-    const scale = Math.min(1, PAGE_WIDTH_CM / (width * CM_PER_PX), PAGE_HEIGHT_CM / (height * CM_PER_PX));
+    const most = Number(element.getAttribute('data-max-width')) || Infinity;
+    const scale = Math.min(1, most / width, PAGE_WIDTH_CM / (width * CM_PER_PX), PAGE_HEIGHT_CM / (height * CM_PER_PX));
     const size = (value: number) => `${(value * scale * CM_PER_PX).toFixed(3)}cm`;
     return `<draw:frame draw:style-name="Graphics" draw:name="Image ${(this.frames += 1)}" text:anchor-type="as-char" svg:width="${size(width)}" svg:height="${size(height)}"><draw:image xlink:href="${path}" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>${
       alt ? `<svg:desc>${escapeXml(alt)}</svg:desc>` : ''

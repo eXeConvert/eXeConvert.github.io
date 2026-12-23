@@ -98,6 +98,10 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     'structure.help.chain': 'Cada nivel solo puede crear subpáginas cuando el nivel inmediatamente anterior también se usa como subpágina.',
     'structure.help.shift': 'Si <code>Título 1</code> se usa como <em>Título del recurso</em>, el resto de encabezados se interpreta subiendo un nivel.',
 
+    'hidden.title': 'Contenido oculto',
+    'hidden.include': 'Incluir lo oculto y lo reservado al profesorado',
+    'needs.activitiesTitle': 'Hay actividades que no se pueden pasar a un documento',
+    'needs.activities': 'Se quedan fuera, enteras o en parte: {list}. Solo funcionan en pantalla, o necesitan audio o vídeo.',
     'mdImages.title': 'Imágenes del documento',
     'mdImages.none': 'Sin imágenes: solo el <code>.md</code>',
     'mdImages.zip': 'Con imágenes, en un <code>.zip</code> con el <code>.md</code>',
@@ -306,6 +310,10 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     'structure.help.chain': 'Cada nivell només pot crear subpàgines quan el nivell immediatament anterior també s’utilitza com a subpàgina.',
     'structure.help.shift': 'Si <code>Títol 1</code> s’utilitza com a <em>Títol del recurs</em>, la resta d’encapçalaments s’interpreta pujant un nivell.',
 
+    'hidden.title': 'Contingut ocult',
+    'hidden.include': 'Incloure el que està ocult i el que està reservat al professorat',
+    'needs.activitiesTitle': 'Hi ha activitats que no es poden passar a un document',
+    'needs.activities': 'En queden fora, senceres o en part: {list}. Només funcionen en pantalla, o necessiten àudio o vídeo.',
     'mdImages.title': 'Imatges del document',
     'mdImages.none': 'Sense imatges: només el <code>.md</code>',
     'mdImages.zip': 'Amb imatges, en un <code>.zip</code> amb el <code>.md</code>',
@@ -514,6 +522,10 @@ const dictionaries: Record<Locale, Record<string, string>> = {
     'structure.help.chain': 'Each level can create subpages only if the immediate previous level is also used as a subpage.',
     'structure.help.shift': 'If <code>Heading 1</code> is used as <em>Resource title</em>, remaining headings are interpreted one level up.',
 
+    'hidden.title': 'Hidden content',
+    'hidden.include': 'Include what is hidden or kept for teachers',
+    'needs.activitiesTitle': 'Some activities cannot go in a document',
+    'needs.activities': 'Left out, in whole or in part: {list}. They only work on screen, or need audio or video.',
     'mdImages.title': 'Images of the document',
     'mdImages.none': 'No images: just the <code>.md</code>',
     'mdImages.zip': 'With images, in a <code>.zip</code> with the <code>.md</code>',

@@ -15,6 +15,14 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
   un único botón cada vez, «Convertir» (antes «Previsualizar») y después
   «Guardar».
 - Infografía con textos más cortos y letra más grande.
+- Lo oculto en eXeLearning y lo reservado al profesorado ya no sale en los
+  documentos si no se pide (ADR 0017).
+
+### Corregido
+- Un proyecto con el `content.xml` dañado da un error en la terminal, en lugar de
+  un documento vacío.
+- En `.docx`, los párrafos y las listas dentro de un elemento de lista salían
+  seguidos en una sola línea.
 
 ### Añadido
 - La web mira el archivo al abrirlo y avisa, antes de convertirlo, de lo que le
@@ -32,6 +40,18 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 - Aviso de las imágenes que faltan también al importar `.html` y `.md`, en la web y en
   la terminal.
 - Imagen para redes, que sale también al compartir el enlace de la web.
+- Las preguntas de los juegos, los cuestionarios y demás actividades de
+  eXeLearning salen en `.docx`, `.odt`, `.pdf` y `.md` como ejercicios para
+  hacer en papel, sin las respuestas. Se avisa de las que no se pueden pasar a
+  un documento (ADR 0016).
+- Opción para incluir lo oculto y lo reservado al profesorado: una casilla en la
+  web, que aparece si el proyecto tiene algo así, y `--include-hidden` en la
+  terminal (ADR 0017).
+- Se abre un proyecto metido en una carpeta dentro del `.zip`, como el que
+  descarga GitHub, o un `.zip` con un solo `.elpx` o `.elp` dentro.
+- `execonvert inspect` lee también los `.elp` y marca las páginas ocultas.
+- Prueba con los 94 proyectos de `elpx-test-corpus` y pruebas de mutación, de
+  Ernesto Serrano (ADR 0015).
 
 ## [0.11.0] - 2026-12-23
 

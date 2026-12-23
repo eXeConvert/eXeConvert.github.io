@@ -47,6 +47,8 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 |---|---|
 | `converter.ts` | Parse `.elpx`, page selection, HTML normalization, export to `.docx` and `.pdf`. PDF in Node uses Puppeteer + MathJax SVG; `pdfmake` is the browser fallback. |
 | `legacy-elp.ts` | Convert `.elp` (legacy) to `.elpx` using bundled eXeLearning importers/exporters. |
+| `activities.ts` | Interactive iDevices as exercises on paper, with eXeLearning's own `WorksheetExporter` (ADR 0016). |
+| `exe-bundles.ts` | Loads the vendored eXeLearning scripts, in the browser and in Node. |
 | `docx-import.ts` | Import `.docx` → `.elpx`. |
 | `odt-import.ts`, `odt-export.ts` | `.odt` in and out (ADR 0013). |
 | `starmath.ts`, `mathml-latex.ts` | Formulas of an `.odt`: MathML → StarMath (what LibreOffice reads) and MathML → LaTeX. |
@@ -77,7 +79,8 @@ out: .elpx .docx .odt .md .pdf .zip (= .md + images)   (any in → any out but i
 - **The `.elpx → .docx → .elpx` round trip is a diagnostic, not a use case.** People convert in one direction only. Before prioritising a difference found in a round trip, check that it also shows up in a one-way conversion.
 
 - **Titles made up by the importer** («Página 1», «Contenido», the file name) stay in the `.elpx` and out of a direct conversion: the importer reports them in `InventedTitles`.
-- **linkedom, the CLI's DOM, is not a browser**: it splits text at every entity, and its elements are not instances of the specific classes (`HTMLTableRowElement`). Compare tag names, and join adjacent text nodes before looking for formulas.
+- **Hidden content stays out** of every document unless `includeHidden` is set (ADR 0017). A page with something left out never uses the HTML page eXeLearning exported, which carries it.
+- **linkedom, the CLI's DOM, is not a browser**: it splits text at every entity, and its elements are not instances of the specific classes (`HTMLTableRowElement`). Compare tag names, and join adjacent text nodes before looking for formulas. It gives no `parsererror` either: broken XML is found with xmldom.
 
 ### Static web pages
 

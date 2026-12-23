@@ -1,6 +1,7 @@
 import { unzipSync } from 'fflate';
 import * as Y from 'yjs';
 import type { DocxImportProgress, ImportToElpxResult } from './docx-import.js';
+import { EXELEARNING_BASE_PATH, loadScript, resolvePublicUrl } from './exe-bundles.js';
 
 interface ExelearningImportResult {
   pages: number;
@@ -58,7 +59,6 @@ interface WindowWithExelearning extends Window {
   ) => ExelearningExporter;
 }
 
-const EXELEARNING_BASE_PATH = 'exelearning';
 const APP_VERSION = 'v0.2.2';
 const MIME_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -146,7 +146,6 @@ const IDEVICE_TYPE_MAP: Record<string, string> = {
 
 let bundleLoadPromise: Promise<void> | null = null;
 let previewObjectUrls: string[] = [];
-const loadedScriptUrls = new Set<string>();
 
 export async function convertElpToElpx(
   file: File,
@@ -239,58 +238,6 @@ async function ensureExelearningBundles(): Promise<void> {
 
 function windowProxy(): WindowWithExelearning {
   return window as WindowWithExelearning;
-}
-
-function resolvePublicUrl(path: string): string {
-  const normalizedPath = path.replace(/^\/+/, '');
-  const baseUrl = import.meta.env?.BASE_URL ?? '/';
-  return new URL(normalizedPath, new URL(baseUrl, 'http://localhost/')).pathname;
-}
-
-function loadScript(src: string): Promise<void> {
-  if (isNodeLikeRuntime()) {
-    if (loadedScriptUrls.has(src)) {
-      return Promise.resolve();
-    }
-
-    return (async () => {
-      const response = await fetch(src);
-      if (!response.ok) {
-        throw new Error(`No se ha podido cargar ${src}`);
-      }
-      const code = await response.text();
-      globalThis.eval(`${code}\n//# sourceURL=${src}`);
-      loadedScriptUrls.add(src);
-    })();
-  }
-
-  const existing = document.querySelector<HTMLScriptElement>(`script[data-exe-src="${src}"]`);
-  if (existing) {
-    if (existing.dataset.loaded === 'true') {
-      return Promise.resolve();
-    }
-    return new Promise((resolve, reject) => {
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error(`No se ha podido cargar ${src}`)), { once: true });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = false;
-    script.dataset.exeSrc = src;
-    script.addEventListener('load', () => {
-      script.dataset.loaded = 'true';
-      resolve();
-    }, { once: true });
-    script.addEventListener('error', () => reject(new Error(`No se ha podido cargar ${src}`)), { once: true });
-    document.head.append(script);
-  });
-}
-
-function isNodeLikeRuntime(): boolean {
-  return typeof process !== 'undefined' && !!process.versions?.node;
 }
 
 class MemoryDocumentManager {
