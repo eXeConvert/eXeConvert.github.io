@@ -32,6 +32,7 @@ interface Inset {
 interface LyxContext {
   branches: Map<string, boolean>;
   quotesStyle: string;
+  hasAuthor?: boolean;
 }
 
 const SECTION_LAYOUTS: Record<string, string> = {
@@ -55,6 +56,16 @@ const CODE_LAYOUTS = new Set(['LyX-Code', 'Verbatim', 'Verbatim*']);
 const TITLE_LAYOUTS = new Set([
   'Title', 'Subtitle', 'Author', 'Date', 'Institute', 'Titlehead', 'Publishers', 'Dedication', 'Uppertitleback',
   'Lowertitleback', 'Extratitle', 'TitleGraphic', 'Logo',
+]);
+
+// The details of the authors, by the names the article classes of LyX give them.
+// They go with the author; in a letter or a CV, which have none, they are the content.
+const AUTHOR_LAYOUTS = new Set([
+  'address', 'current address', 'right address', 'author address', 'author email', 'author url', 'email', 'mail', 'homepage', 'orcid',
+  'affiliation', 'affiliation (alternate)', 'affiliation (none)', 'altaffiliation', 'altaffilation', 'alternative affiliation',
+  'alt affiliation', 'also affiliation', 'additional affiliation', 'affil', 'collaboration', 'nocollaboration', 'thanks',
+  'offprint', 'phone', 'author footnote', 'corresponding author', 'authornote', 'shortauthors', 'firstauthor',
+  'running author', 'author running', 'toc author',
 ]);
 
 // Environment and printed name of the theorem layouts, as LyX names them.
@@ -156,7 +167,7 @@ export function lyxToLatex(source: string, fragment = false): string {
   const header = readHeader(lines.slice(0, bodyStart));
   const reader = new LyxReader(lines, bodyStart + 1);
   const paragraphs = reader.paragraphs();
-  const writer = new LatexWriter({ branches: header.branches, quotesStyle: header.quotesStyle });
+  const writer = new LatexWriter({ branches: header.branches, quotesStyle: header.quotesStyle, hasAuthor: lines.includes('\\begin_layout Author') });
   const body = writer.paragraphs(paragraphs);
 
   const theorems = theoremDefinitions(writer.usedTheorems, languageOf(header.language), /-bytype\b/.test(header.modules));
@@ -378,6 +389,7 @@ class LatexWriter {
       if (layout === 'Title') this.titlePage.push(`\\title{${text}}`);
       return deeper;
     }
+    if (this.context.hasAuthor && AUTHOR_LAYOUTS.has(layout.replaceAll('_', ' ').toLowerCase())) return deeper;
     if (layout === 'BeginFrame' || layout === 'FrameTitle') return join(`\\frametitle{${text}}`, deeper);
     if (layout === 'FrameSubtitle') return join(`\\framesubtitle{${text}}`, deeper);
     if (layout === 'AgainFrame' || layout === 'Column' || layout === 'Columns' || layout === 'ColumnsCenterAligned' || layout === 'ColumnsTopAligned') {

@@ -9,6 +9,20 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+### Corregido
+- Importación de LaTeX y LyX, probada con otro documento real (ADR 0011):
+  - Las imágenes se encuentran aunque su ruta empiece por carpetas que ya no
+    están (la del proyecto entero o la de otro ordenador) y, en un `.zip`,
+    también solo por su nombre.
+  - La web y la terminal avisan de las imágenes que no se han incluido. Con
+    `--json`, en `missingImages`.
+  - Los correos y las afiliaciones de los autores ya no quedan sueltos al
+    principio: se quitan con el autor. En una carta o un currículum se
+    conservan.
+- La web pide «Previsualizar», que es como se llama el botón, en vez de
+  «convertir», y al importar el botón de guardar pone «Guardar .elpx» desde el
+  principio. Antes ponía «Guardar .docx» hasta previsualizar.
+
 ## [0.10.0] - 2026-12-23
 
 ### Añadido

@@ -1289,7 +1289,7 @@ function getSaveButtonLabel(): string {
   }
 
   const outputKind = getSelectedOutputKind();
-  if (selectedKind === 'elp' && outputKind === 'elpx') {
+  if (isImportKind(selectedKind) || (selectedKind === 'elp' && outputKind === 'elpx')) {
     return t('button.saveElpx');
   }
   if (outputKind === 'markdown') {
@@ -1551,6 +1551,11 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       importResult = await convertLatexToElpx(file, getHeadingOptions(), onImportProgress);
       if (importResult.unrecognized.length > 0) {
         notice = t('status.latexUnrecognized', { list: importResult.unrecognized.join(', ') });
+      }
+      if (importResult.missingImages.length > 0) {
+        const shown = importResult.missingImages.slice(0, 5).join(', ');
+        const list = importResult.missingImages.length > 5 ? `${shown}… (${importResult.missingImages.length})` : shown;
+        notice = [t('status.missingImages', { list }), notice].filter(Boolean).join(' ');
       }
     } else if (kind === 'pdf') {
       // The dialog decides pages, images and OCR once per file; changing the

@@ -199,6 +199,40 @@ test('a .zip with a LyX project opens the document that includes the others', as
   });
 });
 
+test('the details of the authors go with them, but a CV keeps its own', async () => {
+  const details = [layout('Author Email', 'yo@example.org'), layout('Affiliation', 'Mi facultad'), layout('Standard', 'Texto.')];
+  const article = await importLyx([layout('Title', 'T'), layout('Author', 'Alguien'), ...details].join('\n'));
+  includesAll(article.html, ['Texto.']);
+  assert.doesNotMatch(article.html, /Alguien|example\.org|facultad/);
+  includesAll((await importLyx(details.join('\n'))).html, ['yo@example.org', 'Mi facultad']);
+});
+
+const picture = path => layout('Standard', inset('Graphics', `\tfilename ${path}`));
+
+test('an image is found without the leading folders of its path, and what is missing is told', async () => {
+  const source = enc(lyx(['Informe/graficos/a.png', 'C:/Users/yo/otra/b.png', 'no-esta.png', 'dibujo.eps'].map(picture).join('\n')));
+  const missingImages = ['no-esta.png', 'dibujo.eps'];
+  await withDir(async dir => {
+    await mkdir(join(dir, 'graficos'));
+    await writeFile(join(dir, 'tema.lyx'), source);
+    await writeFile(join(dir, 'graficos/a.png'), PNG);
+    await writeFile(join(dir, 'b.png'), Uint8Array.from([...PNG, 5]));
+    const { stdout } = await call(['tema.lyx', 'tema.elpx', '--json'], dir);
+    assert.deepEqual(JSON.parse(stdout).missingImages, missingImages);
+    assert.equal((await readProject(join(dir, 'tema.elpx'))).images, 2);
+    const { stderr } = await call(['tema.lyx', 'tema.elpx'], dir);
+    assert.match(stderr, /no-esta\.png, dibujo\.eps/);
+
+    // In a .zip, the name is enough, unless two images share it.
+    await writeFile(join(dir, 'z.zip'), zipSync({
+      'doc/tema.lyx': source, 'fotos/A.png': PNG, 'fotos/b.png': PNG, 'mas/b.png': Uint8Array.from([...PNG, 5]),
+    }));
+    const zipped = JSON.parse((await call(['z.zip', 'z.elpx', '--json'], dir)).stdout);
+    assert.deepEqual(zipped.missingImages, ['C:/Users/yo/otra/b.png', ...missingImages]);
+    assert.equal((await readProject(join(dir, 'z.elpx'))).images, 1);
+  });
+});
+
 test('a compressed .lyx is read, and one too old is explained', async () => {
   includesAll((await importLyx(gzipSync(enc(lyx(layout('Standard', 'Comprimido.')))))).html, ['Comprimido.']);
   await withDir(async dir => {

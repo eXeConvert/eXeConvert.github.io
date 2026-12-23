@@ -294,3 +294,19 @@ test('images in a .zip are found from a subfolder, and with the names Windows wr
     assert.deepEqual(imageFiles(await readProject(join(dir, 'tema.elpx'))), [PNG, OTHER_PNG]);
   });
 });
+
+test('the details of the authors go with them, but a letter keeps its own', async () => {
+  const details = String.raw`\email{yo@example.org} \affiliation{Mi facultad} \address{Calle Mayor} Texto.`;
+  await withDir(async dir => {
+    const html = async head => {
+      await writeFile(join(dir, 'a.tex'), `\\documentclass{article}\n\\begin{document}\n${head}${details}\n\\end{document}\n`);
+      const { stdout } = await call(['a.tex', 'a.elpx', '--json'], dir);
+      return { html: (await readProject(join(dir, 'a.elpx'))).html, unrecognized: JSON.parse(stdout).unrecognized };
+    };
+    const article = await html('\\author{Alguien}');
+    assert.match(article.html, /Texto\./);
+    assert.doesNotMatch(article.html, /Alguien|example\.org|facultad|Mayor/);
+    assert.deepEqual(article.unrecognized, []);
+    assert.match((await html('')).html, /yo@example\.org.*Mi facultad.*Calle Mayor/);
+  });
+});

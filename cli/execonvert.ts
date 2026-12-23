@@ -143,6 +143,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.unsupportedExtension': 'Extensión de archivo no compatible: {extension}.',
     'error.unrecognizedZip': 'El .zip no contiene un proyecto de eXeLearning, una página .html ni un documento .tex o .lyx: {file}',
     'warn.latexUnrecognized': 'Aviso: comandos de LaTeX sin conversión en {file} (se ha conservado su texto): {list}',
+    'warn.missingImages': 'Aviso: imágenes que no se han incluido de {file} (no se encuentran o su formato no se admite): {list}',
     'error.unknownPageRef': 'Referencia de página desconocida: {ref}',
     'error.unsupportedConversion': 'Conversión no compatible: {input} -> {output}',
     'error.pdfLibraries': 'No se puede abrir el navegador que crea los PDF: a este equipo le faltan bibliotecas del sistema. En Debian o Ubuntu, instala eXeConvert con el paquete .deb, que las añade solo; si no, pide ayuda a quien administre el equipo. Las demás conversiones funcionan igual.',
@@ -220,6 +221,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.unsupportedExtension': 'Extensió de fitxer no compatible: {extension}.',
     'error.unrecognizedZip': 'El .zip no conté cap projecte d’eXeLearning, cap pàgina .html ni cap document .tex o .lyx: {file}',
     'warn.latexUnrecognized': 'Avís: ordres de LaTeX sense conversió a {file} (se n’ha conservat el text): {list}',
+    'warn.missingImages': 'Avís: imatges que no s’han inclòs de {file} (no es troben o el format no s’admet): {list}',
     'error.unknownPageRef': 'Referència de pàgina desconeguda: {ref}',
     'error.unsupportedConversion': 'Conversió no compatible: {input} -> {output}',
     'error.pdfLibraries': 'No es pot obrir el navegador que crea els PDF: a aquest equip li falten biblioteques del sistema. A Debian o Ubuntu, instal·la eXeConvert amb el paquet .deb, que les afegeix tot sol; si no, demana ajuda a qui administri l’equip. La resta de conversions funcionen igual.',
@@ -297,6 +299,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.unsupportedExtension': 'Unsupported file extension: {extension}.',
     'error.unrecognizedZip': 'The .zip holds no eXeLearning project, .html page, or .tex or .lyx document: {file}',
     'warn.latexUnrecognized': 'Warning: LaTeX commands with no conversion in {file} (their text was kept): {list}',
+    'warn.missingImages': 'Warning: images left out of {file} (not found, or in an unsupported format): {list}',
     'error.unknownPageRef': 'Unknown page ref: {ref}',
     'error.unsupportedConversion': 'Unsupported conversion: {input} -> {output}',
     'error.pdfLibraries': 'The browser that makes the PDFs cannot start: this computer is missing some system libraries. On Debian or Ubuntu, install eXeConvert with the .deb package, which adds them; otherwise, ask whoever manages the computer. All other conversions work as usual.',
@@ -1097,6 +1100,9 @@ async function runConvert(args: ParsedArgs): Promise<void> {
     if (result.unrecognized.length > 0 && !args.json) {
       stderr.write(`${i18n.t('warn.latexUnrecognized', { file: basename(inputPath), list: result.unrecognized.join(', ') })}\n`);
     }
+    if (result.missingImages.length > 0 && !args.json) {
+      stderr.write(`${i18n.t('warn.missingImages', { file: basename(inputPath), list: result.missingImages.join(', ') })}\n`);
+    }
     printConvertResult(args.json, {
       input: resolve(inputPath),
       output: resolve(outputPath),
@@ -1105,6 +1111,7 @@ async function runConvert(args: ParsedArgs): Promise<void> {
       pageCount: result.pageCount,
       blockCount: result.blockCount,
       unrecognized: result.unrecognized,
+      missingImages: result.missingImages,
     }, i18n.t);
     return;
   }

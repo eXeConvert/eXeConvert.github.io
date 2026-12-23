@@ -18,6 +18,7 @@ import {
   readImageDataUrl,
   unzipDocumentEntries,
   zipEntryResolver,
+  zipNameResolver,
   type AssetResolver,
 } from './import-files.js';
 import { decodeLyx, lyxToLatex } from './lyx-import.js';
@@ -25,6 +26,8 @@ import { decodeLyx, lyxToLatex } from './lyx-import.js';
 export interface LatexImportResult extends ImportToElpxResult {
   /** LaTeX commands and environments that had no conversion; their text was kept. */
   unrecognized: string[];
+  /** Images left out, as the document names them: not found, or in a format a web page cannot show. */
+  missingImages: string[];
 }
 
 type Language = 'es' | 'ca' | 'en';
@@ -60,7 +63,16 @@ const UNPARSED_ARGUMENT_COUNTS: Record<string, number> = {
   visible: 1, invisible: 1, alt: 2, usetheme: 1, usecolortheme: 1, usefonttheme: 1, useinnertheme: 1,
   useoutertheme: 1, setbeamertemplate: 2, setbeamercolor: 2, setbeamerfont: 2, institute: 1, subtitle: 1, logo: 1,
   titlegraphic: 1, AtBeginSection: 1, AtBeginSubsection: 1, ovalbox: 1, Ovalbox: 1, shadowbox: 1, doublebox: 1,
+  email: 1, affiliation: 1, altaffiliation: 1, affil: 1, address: 1, curraddr: 1, homepage: 1, orcid: 1, ead: 1,
+  thanks: 1, collaboration: 1, correspondingauthor: 1, additionalaffiliation: 1,
 };
+
+// The details of the authors, left out like \author itself. A letter or a CV
+// has the same commands and no \author: there they are the content.
+const AUTHOR_DETAILS = new Set([
+  'email', 'affiliation', 'altaffiliation', 'affil', 'address', 'curraddr', 'homepage', 'orcid', 'ead', 'collaboration',
+  'correspondingauthor', 'additionalaffiliation', 'thanks',
+]);
 
 // Declarations that change the font of the rest of their group: {\bf text}.
 const FONT_DECLARATIONS: Record<string, string | null> = {
@@ -156,6 +168,7 @@ export async function convertLatexToElpx(
   const data = new Uint8Array(await file.arrayBuffer());
   let source: string;
   let resolver = resolveAsset;
+  let findByName: AssetResolver | undefined;
 
   if (isZip(data)) {
     const entries = unzipDocumentEntries(data);
@@ -172,6 +185,7 @@ export async function convertLatexToElpx(
     }
     source = /\.lyx$/i.test(found) ? lyxToLatex(decodeLyx(entries[found])) : decodeTex(entries[found]);
     resolver = zipEntryResolver(entries, found);
+    findByName = zipNameResolver(entries);
   } else {
     source = /\.lyx$/i.test(file.name) ? lyxToLatex(decodeLyx(data)) : decodeTex(data);
   }
@@ -189,7 +203,7 @@ export async function convertLatexToElpx(
     theorem.label = expandMacros(theorem.label, definitions.macros);
   }
 
-  const converter = new LatexConverter(expanded, definitions.theorems, resolver);
+  const converter = new LatexConverter(expanded, definitions.theorems, resolver, findByName);
   const html = await converter.convert();
 
   const project = buildProjectFromHtml(html, file.name, options);
@@ -197,7 +211,7 @@ export async function convertLatexToElpx(
     project.title = converter.title;
   }
   const result = await convertProjectToElpx(project, file.name, undefined, onProgress, { renderLatex: true });
-  return { ...result, unrecognized: converter.unrecognized() };
+  return { ...result, unrecognized: converter.unrecognized(), missingImages: converter.missingImages() };
 }
 
 /** The LyX documents that no other one includes: the rest are its chapters. */
@@ -498,6 +512,8 @@ class LatexConverter {
   private readonly labels = new Map<string, string>();
   private readonly footnotes: string[] = [];
   private readonly missing = new Set<string>();
+  private readonly lostImages = new Set<string>();
+  private readonly hasAuthor: boolean;
   private footnoteCount = 0;
   private graphicsPaths: string[] = [''];
   private pendingLabelTarget: string | null = null;
@@ -506,6 +522,7 @@ class LatexConverter {
     private readonly source: string,
     private readonly theorems: Map<string, Theorem>,
     private readonly resolver: AssetResolver | undefined,
+    private readonly findByName?: AssetResolver,
   ) {
     try {
       this.root = parse(source);
@@ -514,6 +531,7 @@ class LatexConverter {
       throw new Error(`No se ha podido interpretar el documento LaTeX: ${reason}`);
     }
     this.language = detectLanguage(source);
+    this.hasAuthor = /\\author\s*[[{]/.test(source);
     const ranks = [...source.matchAll(/\\(part|chapter|section|subsection|subsubsection)\*?\s*[[{]/g)].map(match => SECTION_RANKS[match[1]]);
     this.topRank = ranks.length > 0 ? Math.min(...ranks) : 1;
     // Beamer slides sit one level below the deepest sectioning the deck uses.
@@ -525,6 +543,10 @@ class LatexConverter {
 
   unrecognized(): string[] {
     return [...this.missing].sort();
+  }
+
+  missingImages(): string[] {
+    return [...this.lostImages];
   }
 
   async convert(): Promise<string> {
@@ -682,7 +704,7 @@ class LatexConverter {
     if (name in SYMBOLS) {
       return [{ kind: 'text', value: SYMBOLS[name] }];
     }
-    if (name in FONT_DECLARATIONS || IGNORED_MACROS.has(name)) {
+    if (name in FONT_DECLARATIONS || IGNORED_MACROS.has(name) || (this.hasAuthor && AUTHOR_DETAILS.has(name))) {
       if (name === 'label') {
         this.registerLabel(node);
       }
@@ -947,20 +969,28 @@ class LatexConverter {
   }
 
   private async image(path: string): Promise<string> {
-    if (this.resolver) {
-      for (const directory of this.graphicsPaths) {
-        const base = joinPath(directory, path, true);
-        const candidates = IMAGE_EXTENSIONS.some(extension => base.toLowerCase().endsWith(`.${extension}`))
-          ? [base]
-          : IMAGE_EXTENSIONS.map(extension => `${base}.${extension}`);
-        for (const candidate of candidates) {
-          const dataUrl = await readImageDataUrl(candidate, this.resolver);
-          if (dataUrl) {
-            return `<img src="${dataUrl}" alt="${escapeHtml(path.split('/').pop() || path)}" />`;
-          }
+    // A path often starts at a folder that is no longer there (the whole project,
+    // another computer), so its leading folders are dropped one at a time. In a
+    // .zip, the name alone is the last resort.
+    const steps = path.replaceAll('\\', '/').split('/').filter(Boolean);
+    const attempts: [string, AssetResolver | undefined][] = [
+      ...this.graphicsPaths.map((directory): [string, AssetResolver | undefined] => [joinPath(directory, path, true), this.resolver]),
+      ...steps.slice(1).map((_step, index): [string, AssetResolver | undefined] => [steps.slice(index + 1).join('/'), this.resolver]),
+      [steps[steps.length - 1] ?? '', this.findByName],
+    ];
+    for (const [base, resolver] of attempts) {
+      if (!resolver || !base) continue;
+      const candidates = IMAGE_EXTENSIONS.some(extension => base.toLowerCase().endsWith(`.${extension}`))
+        ? [base]
+        : IMAGE_EXTENSIONS.map(extension => `${base}.${extension}`);
+      for (const candidate of candidates) {
+        const dataUrl = await readImageDataUrl(candidate, resolver);
+        if (dataUrl) {
+          return `<img src="${dataUrl}" alt="${escapeHtml(steps[steps.length - 1] ?? path)}" />`;
         }
       }
     }
+    this.lostImages.add(path);
     // A PDF or EPS figure, or one that is not at hand: the reader still learns something was there.
     return `[${escapeHtml(WORDS[this.language].image)}: ${escapeHtml(path)}]`;
   }

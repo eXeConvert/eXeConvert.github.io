@@ -78,6 +78,15 @@ export function zipEntryResolver(entries: Record<string, Uint8Array>, mainPath: 
   };
 }
 
+/** Finds a file anywhere in a .zip by its name alone, when only one entry bears it. */
+export function zipNameResolver(entries: Record<string, Uint8Array>): AssetResolver {
+  const nameOf = (path: string) => plainName(path.split('/').pop() ?? '').toLowerCase();
+  return async path => {
+    const found = Object.keys(entries).filter(entry => nameOf(entry) === nameOf(path));
+    return found.length === 1 ? entries[found[0]] : null;
+  };
+}
+
 /** Reads an image through the resolver as a data: URL. Anything that is not an image is refused. */
 export async function readImageDataUrl(path: string, resolveAsset: AssetResolver): Promise<string | null> {
   if (/^[a-z][a-z0-9+.-]*:/i.test(path)) {
