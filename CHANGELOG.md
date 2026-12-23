@@ -9,6 +9,8 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
 ### Añadido
 - Importación de documentos de LyX: `.lyx`, o un `.zip` con el `.lyx` y sus
   imágenes, a `.elpx`, en la web y en la versión de terminal. Ya no hace falta
