@@ -105,7 +105,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.latex': '.tex',
     'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
-    'help.input.zip': '.zip (proyecto de eXeLearning, o página web o documento LaTeX o LyX con sus imágenes)',
+    'help.input.zip': '.zip (proyecto de eXeLearning, o página web o documento Markdown, LaTeX o LyX con sus imágenes)',
     'help.output.elp': 'desde .elp: .elpx, .md, .docx, .odt, .pdf',
     'help.output.elpx': 'desde .elpx: .md, .docx, .odt, .pdf',
     'help.output.docx': 'desde .docx: .elpx, .md, .odt, .pdf',
@@ -124,7 +124,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pages': 'Exporta solo las referencias de página seleccionadas de un .elpx; en un .pdf, convierte solo esas páginas (1-3,5)',
     'help.option.pageId': 'Exporta solo el identificador interno de página indicado (repetible)',
     'help.option.pageIds': 'Exporta solo los identificadores internos de página indicados',
-    'help.option.images': 'Mantiene imágenes embebidas al exportar a Markdown',
+    'help.option.images': 'Mantiene imágenes embebidas al exportar a Markdown. Para tenerlas en archivos aparte, usa una salida .zip',
     'help.option.keepHeaders': 'Al importar un .pdf, conserva los encabezados y pies que se repiten en las páginas',
     'help.option.noImages': 'Al importar un .pdf, deja fuera las imágenes y las fórmulas detectadas como imagen',
     'help.option.ocr': 'Al importar un .pdf, aplica OCR a las páginas escaneadas (la primera vez descarga los datos del idioma)',
@@ -144,11 +144,13 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.h3RequiresH2': '--h3 subpage requiere --h2 subpage.',
     'error.h4RequiresH3': '--h4 subpage requiere --h3 subpage.',
     'error.unsupportedExtension': 'Extensión de archivo no compatible: {extension}.',
-    'error.unrecognizedZip': 'El .zip no contiene un proyecto de eXeLearning, una página .html ni un documento .tex o .lyx: {file}',
+    'error.unrecognizedZip': 'El .zip no contiene un proyecto de eXeLearning, una página .html ni un documento .md, .tex o .lyx: {file}',
     'warn.latexUnrecognized': 'Aviso: comandos de LaTeX sin conversión en {file} (se ha conservado su texto): {list}',
     'warn.missingImages': 'Aviso: imágenes que no se han incluido de {file} (no se encuentran o su formato no se admite): {list}',
+    'warn.otherDocuments': 'Aviso: {file} tiene varios .md y solo se convierte uno. Se quedan fuera: {list}',
     'error.unknownPageRef': 'Referencia de página desconocida: {ref}',
     'error.sameFormat': 'El archivo de salida tiene el mismo formato que el de entrada ({input}). Elige otro: .elpx, .docx, .odt, .pdf o .md.',
+    'error.samePath': 'La salida es el mismo archivo que la entrada ({file}). Ponle otro nombre o usa --out-dir.',
     'error.unsupportedConversion': 'Conversión no compatible: {input} -> {output}',
     'error.pdfLibraries': 'No se puede abrir el navegador que crea los PDF: a este equipo le faltan bibliotecas del sistema. En Debian o Ubuntu, instala eXeConvert con el paquete .deb, que las añade solo; si no, pide ayuda a quien administre el equipo. Las demás conversiones funcionan igual.',
     'error.prefix': 'Error: {message}',
@@ -186,7 +188,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.latex': '.tex',
     'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
-    'help.input.zip': '.zip (projecte d’eXeLearning, o pàgina web o document LaTeX o LyX amb les seves imatges)',
+    'help.input.zip': '.zip (projecte d’eXeLearning, o pàgina web o document Markdown, LaTeX o LyX amb les seves imatges)',
     'help.output.elp': 'des de .elp: .elpx, .md, .docx, .odt, .pdf',
     'help.output.elpx': 'des de .elpx: .md, .docx, .odt, .pdf',
     'help.output.docx': 'des de .docx: .elpx, .md, .odt, .pdf',
@@ -205,7 +207,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pages': 'Exporta només les referències de pàgina seleccionades d’un .elpx; en un .pdf, converteix només aquestes pàgines (1-3,5)',
     'help.option.pageId': 'Exporta només l’identificador intern de pàgina indicat (repetible)',
     'help.option.pageIds': 'Exporta només els identificadors interns de pàgina indicats',
-    'help.option.images': 'Manté imatges incrustades en exportar a Markdown',
+    'help.option.images': 'Manté les imatges incrustades en exportar a Markdown. Per tenir-les en fitxers a part, fes servir una sortida .zip',
     'help.option.keepHeaders': 'En importar un .pdf, conserva els encapçalaments i peus que es repeteixen a les pàgines',
     'help.option.noImages': 'En importar un .pdf, deixa fora les imatges i les fórmules detectades com a imatge',
     'help.option.ocr': 'En importar un .pdf, aplica OCR a les pàgines escanejades (la primera vegada baixa les dades de l’idioma)',
@@ -225,11 +227,13 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.h3RequiresH2': '--h3 subpage requereix --h2 subpage.',
     'error.h4RequiresH3': '--h4 subpage requereix --h3 subpage.',
     'error.unsupportedExtension': 'Extensió de fitxer no compatible: {extension}.',
-    'error.unrecognizedZip': 'El .zip no conté cap projecte d’eXeLearning, cap pàgina .html ni cap document .tex o .lyx: {file}',
+    'error.unrecognizedZip': 'El .zip no conté cap projecte d’eXeLearning, cap pàgina .html ni cap document .md, .tex o .lyx: {file}',
     'warn.latexUnrecognized': 'Avís: ordres de LaTeX sense conversió a {file} (se n’ha conservat el text): {list}',
     'warn.missingImages': 'Avís: imatges que no s’han inclòs de {file} (no es troben o el format no s’admet): {list}',
+    'warn.otherDocuments': 'Avís: {file} té diversos .md i només se’n converteix un. En queden fora: {list}',
     'error.unknownPageRef': 'Referència de pàgina desconeguda: {ref}',
     'error.sameFormat': 'El fitxer de sortida té el mateix format que el d’entrada ({input}). Tria’n un altre: .elpx, .docx, .odt, .pdf o .md.',
+    'error.samePath': 'La sortida és el mateix fitxer que l’entrada ({file}). Posa-li un altre nom o fes servir --out-dir.',
     'error.unsupportedConversion': 'Conversió no compatible: {input} -> {output}',
     'error.pdfLibraries': 'No es pot obrir el navegador que crea els PDF: a aquest equip li falten biblioteques del sistema. A Debian o Ubuntu, instal·la eXeConvert amb el paquet .deb, que les afegeix tot sol; si no, demana ajuda a qui administri l’equip. La resta de conversions funcionen igual.',
     'error.prefix': 'Error: {message}',
@@ -267,7 +271,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.input.latex': '.tex',
     'help.input.lyx': '.lyx',
     'help.input.pdf': '.pdf',
-    'help.input.zip': '.zip (eXeLearning project, or web page or LaTeX or LyX document with its images)',
+    'help.input.zip': '.zip (eXeLearning project, or web page or Markdown, LaTeX or LyX document with its images)',
     'help.output.elp': 'from .elp: .elpx, .md, .docx, .odt, .pdf',
     'help.output.elpx': 'from .elpx: .md, .docx, .odt, .pdf',
     'help.output.docx': 'from .docx: .elpx, .md, .odt, .pdf',
@@ -286,7 +290,7 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'help.option.pages': 'Export only selected page refs from an .elpx input; for a .pdf, convert only those pages (1-3,5)',
     'help.option.pageId': 'Export only the given internal page id (repeatable)',
     'help.option.pageIds': 'Export only the given internal page ids',
-    'help.option.images': 'Keep embedded images when exporting to Markdown',
+    'help.option.images': 'Keep embedded images when exporting to Markdown. To have them as separate files, use a .zip output',
     'help.option.keepHeaders': 'When importing a .pdf, keep the headers and footers repeated on its pages',
     'help.option.noImages': 'When importing a .pdf, leave out images and formulas detected as images',
     'help.option.ocr': 'When importing a .pdf, apply OCR to scanned pages (downloads the language data the first time)',
@@ -306,11 +310,13 @@ const cliMessages: Record<Locale, Record<string, string>> = {
     'error.h3RequiresH2': '--h3 subpage requires --h2 subpage.',
     'error.h4RequiresH3': '--h4 subpage requires --h3 subpage.',
     'error.unsupportedExtension': 'Unsupported file extension: {extension}.',
-    'error.unrecognizedZip': 'The .zip holds no eXeLearning project, .html page, or .tex or .lyx document: {file}',
+    'error.unrecognizedZip': 'The .zip holds no eXeLearning project, .html page, or .md, .tex or .lyx document: {file}',
     'warn.latexUnrecognized': 'Warning: LaTeX commands with no conversion in {file} (their text was kept): {list}',
     'warn.missingImages': 'Warning: images left out of {file} (not found, or in an unsupported format): {list}',
+    'warn.otherDocuments': 'Warning: {file} has several .md files and only one is converted. Left out: {list}',
     'error.unknownPageRef': 'Unknown page ref: {ref}',
     'error.sameFormat': 'The output file has the same format as the input ({input}). Choose another: .elpx, .docx, .odt, .pdf or .md.',
+    'error.samePath': 'The output is the same file as the input ({file}). Give it another name or use --out-dir.',
     'error.unsupportedConversion': 'Unsupported conversion: {input} -> {output}',
     'error.pdfLibraries': 'The browser that makes the PDFs cannot start: this computer is missing some system libraries. On Debian or Ubuntu, install eXeConvert with the .deb package, which adds them; otherwise, ask whoever manages the computer. All other conversions work as usual.',
     'error.prefix': 'Error: {message}',
@@ -457,6 +463,7 @@ ${t('help.examples')}:
   execonvert overleaf-project.zip notes.elpx
   execonvert notes.lyx notes.pdf
   execonvert notes.docx notes.md --images
+  execonvert notes.docx notes.zip
   execonvert notes.odt notes.elpx
   execonvert report.pdf report.elpx --pages 1-10 --ocr
   execonvert *.elpx --to docx
@@ -743,10 +750,8 @@ async function detectInputFormat(filePath: string, t: CliTranslator['t']): Promi
 
 function detectOutputFormat(filePath: string, t: CliTranslator['t']): FileFormat {
   const format = detectFormat(filePath, t);
-  if (format === 'zip') {
-    throw new Error(t('error.unsupportedExtension', { extension: '.zip' }));
-  }
-  return format;
+  // As an output, a .zip is a Markdown document with its images.
+  return format === 'zip' ? 'markdown' : format;
 }
 
 // Images next to an .html file are read from disk; the importer asks only for images.
@@ -971,6 +976,20 @@ async function importHtml(args: ParsedArgs, inputPath: string, inputFile: File, 
   return { ...result, details: { missingImages: result.missingImages } };
 }
 
+async function importMarkdown(args: ParsedArgs, inputPath: string, inputFile: File, i18n: CliTranslator): Promise<ImportedElpx> {
+  const { otherDocuments, ...result } = await convertMarkdownToElpx(
+    inputFile,
+    headingOptions(args),
+    progress => progressLogger(progress, i18n),
+    diskAssetResolver(inputPath),
+  );
+  warnMissingImages(args, inputPath, result.missingImages, i18n);
+  if (otherDocuments.length > 0 && !args.json) {
+    stderr.write(`${i18n.t('warn.otherDocuments', { file: basename(inputPath), list: otherDocuments.join(', ') })}\n`);
+  }
+  return { ...result, details: { missingImages: result.missingImages, otherDocuments } };
+}
+
 function warnMissingImages(args: ParsedArgs, inputPath: string, missingImages: string[], i18n: CliTranslator): void {
   if (missingImages.length > 0 && !args.json) {
     stderr.write(`${i18n.t('warn.missingImages', { file: basename(inputPath), list: missingImages.join(', ') })}\n`);
@@ -994,7 +1013,7 @@ async function importToElpx(
     case 'odt':
       return convertOdtToElpx(inputFile, headingOptions(args), onProgress);
     case 'markdown':
-      return convertMarkdownToElpx(inputFile, headingOptions(args), onProgress);
+      return importMarkdown(args, inputPath, inputFile, i18n);
     case 'html':
       return importHtml(args, inputPath, inputFile, i18n);
     case 'latex':
@@ -1021,7 +1040,9 @@ async function exportElpx(
     return convertElpxToOdt(elpx, { selectedPageIds, invented }, onProgress);
   }
   if (outputFormat === 'markdown') {
-    return convertElpxToMarkdown(elpx, { includeImages, selectedPageIds, invented }, onProgress);
+    const zipped = extname(outputPath).toLowerCase() === '.zip';
+    const images = zipped ? 'zip' : includeImages ? 'embedded' : 'none';
+    return convertElpxToMarkdown(elpx, { images, selectedPageIds, invented }, onProgress);
   }
   const html = await convertElpxToHtml(elpx, { selectedPageIds, invented, useRenderedPages: false }, onProgress);
   const title = basename(outputPath);
@@ -1036,6 +1057,9 @@ async function runConvert(args: ParsedArgs): Promise<void> {
   const outputPath = args.outputPath!;
   const inputFormat = await detectInputFormat(inputPath, i18n.t);
   const outputFormat = detectOutputFormat(outputPath, i18n.t);
+  if (resolve(inputPath) === resolve(outputPath)) {
+    throw new Error(i18n.t('error.samePath', { file: basename(inputPath) }));
+  }
   if (!isSupportedConversion(inputFormat, outputFormat)) {
     const key = inputFormat === outputFormat ? 'error.sameFormat' : 'error.unsupportedConversion';
     throw new Error(i18n.t(key, { input: inputFormat, output: outputFormat }));

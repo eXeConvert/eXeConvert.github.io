@@ -3,7 +3,7 @@ import { unzipSync } from 'fflate';
 /** Reads a file a document refers to by a relative path, or null when it is not available. */
 export type AssetResolver = (path: string) => Promise<Uint8Array | null>;
 
-export type ZipContentKind = 'elpx' | 'elp' | 'latex' | 'lyx' | 'html';
+export type ZipContentKind = 'elpx' | 'elp' | 'latex' | 'lyx' | 'html' | 'markdown';
 
 const IMAGE_MIME_TYPES: Record<string, string> = {
   png: 'image/png',
@@ -28,7 +28,7 @@ export function unzipDocumentEntries(data: Uint8Array): Record<string, Uint8Arra
   return unzipSync(data, { filter: entry => !isIgnoredZipEntry(entry.name) });
 }
 
-/** Tells an eXeLearning project from a zipped LaTeX or LyX project or web page, all of which may arrive as a .zip. */
+/** Tells an eXeLearning project from a zipped LaTeX or LyX project, web page or Markdown document, all of which may arrive as a .zip. */
 export function detectZipContentKind(data: Uint8Array): ZipContentKind | null {
   const names: string[] = [];
   try {
@@ -48,7 +48,19 @@ export function detectZipContentKind(data: Uint8Array): ZipContentKind | null {
   if (names.includes('contentv3.xml')) return 'elp';
   if (names.some(name => /\.tex$/i.test(name))) return 'latex';
   if (names.some(name => /\.lyx$/i.test(name))) return 'lyx';
-  return names.some(name => /\.html?$/i.test(name)) ? 'html' : null;
+  if (names.some(name => /\.html?$/i.test(name))) return 'html';
+  // Last: the other kinds of project often come with a README.md.
+  return names.some(name => MARKDOWN_FILE.test(name)) ? 'markdown' : null;
+}
+
+const MARKDOWN_FILE = /\.(?:md|markdown|mdown)$/i;
+
+/** The Markdown document of a .zip and the ones left out, since only one is converted. */
+export function findMarkdown(names: string[]): { main: string; others: string[] } | null {
+  const documents = names.filter(name => MARKDOWN_FILE.test(name));
+  const content = documents.filter(name => !/(^|\/)readme\.[^/]*$/i.test(name));
+  const main = findMainEntry(content.length > 0 ? content : documents, MARKDOWN_FILE, /(^|\/)(?:index|main)\.[^/]*$/i);
+  return main ? { main, others: content.filter(name => name !== main) } : null;
 }
 
 /** The shallowest entry matching the pattern, preferring the given base names (index.html, main.tex). */

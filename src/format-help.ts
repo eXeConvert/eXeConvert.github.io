@@ -50,9 +50,10 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
     {
       topic: 'markdown',
       title: '.md',
-      summary: 'Las imágenes se añaden después',
+      summary: 'Con imágenes, en un .zip',
       points: [
-        'Un <code>.md</code> solo lleva el nombre de sus imágenes, y eXeConvert no puede incluirlas: añádelas después en el documento convertido.',
+        'Un <code>.md</code> no lleva las imágenes dentro. Si tiene, crea un <code>.zip</code> con el <code>.md</code> y sus imágenes, y ábrelo aquí.',
+        'De cada <code>.zip</code> se convierte un solo <code>.md</code>.',
         'Los títulos (<code>#</code>, <code>##</code>) crean las páginas y los apartados.',
       ],
     },
@@ -96,7 +97,7 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
       points: [
         'Se abren tal cual, con sus imágenes.',
         'Al pasar a <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> o <code>.md</code>, los juegos y las actividades interactivas dejan de funcionar: queda su contenido.',
-        'Al pasar a <code>.md</code>, las imágenes solo se incluyen si marcas la casilla.',
+        'Al pasar a <code>.md</code>, las imágenes se quedan fuera si no eliges incluirlas, por ejemplo en un <code>.zip</code>.',
       ],
     },
     {
@@ -146,9 +147,10 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
     {
       topic: 'markdown',
       title: '.md',
-      summary: 'Les imatges s’afegeixen després',
+      summary: 'Amb imatges, en un .zip',
       points: [
-        'Un <code>.md</code> només porta el nom de les seves imatges, i eXeConvert no les pot incloure: afegeix-les després al document convertit.',
+        'Un <code>.md</code> no porta les imatges a dins. Si en té, crea un <code>.zip</code> amb el <code>.md</code> i les seves imatges, i obre’l aquí.',
+        'De cada <code>.zip</code> es converteix un sol <code>.md</code>.',
         'Els títols (<code>#</code>, <code>##</code>) creen les pàgines i els apartats.',
       ],
     },
@@ -192,7 +194,7 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
       points: [
         'S’obren tal com són, amb les seves imatges.',
         'En passar a <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> o <code>.md</code>, els jocs i les activitats interactives deixen de funcionar: en queda el contingut.',
-        'En passar a <code>.md</code>, les imatges només s’inclouen si marques la casella.',
+        'En passar a <code>.md</code>, les imatges queden fora si no tries incloure-les, per exemple en un <code>.zip</code>.',
       ],
     },
     {
@@ -242,9 +244,10 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
     {
       topic: 'markdown',
       title: '.md',
-      summary: 'Images are added afterwards',
+      summary: 'With images, in a .zip',
       points: [
-        'A <code>.md</code> only carries the names of its images, and eXeConvert cannot include them: add them afterwards to the converted document.',
+        'A <code>.md</code> does not carry its images inside. If it has any, make a <code>.zip</code> with the <code>.md</code> and its images, and open it here.',
+        'Only one <code>.md</code> is converted from each <code>.zip</code>.',
         'The headings (<code>#</code>, <code>##</code>) make the pages and sections.',
       ],
     },
@@ -288,7 +291,7 @@ export const FORMAT_HELP: Record<Locale, HelpEntry[]> = {
       points: [
         'They are opened as they are, with their images.',
         'In <code>.docx</code>, <code>.odt</code>, <code>.pdf</code> or <code>.md</code>, games and interactive activities stop working: their content stays.',
-        'In <code>.md</code>, images are only included if you tick the box.',
+        'In <code>.md</code>, images are left out unless you choose to include them, for example in a <code>.zip</code>.',
       ],
     },
     {

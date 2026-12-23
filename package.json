@@ -48,7 +48,7 @@
     "test:args": "node --test tests/cli-args.test.mjs",
     "test:version": "node --import tsx --test tests/runtime-version.test.mjs",
     "test:primes": "node --import tsx --test tests/latex-primes.test.mjs",
-    "test:markdown": "node --import tsx --test tests/markdown-math.test.mjs",
+    "test:markdown": "node --import tsx --test tests/markdown-math.test.mjs tests/markdown-images.test.mjs",
     "test:html": "node --test tests/html.test.mjs",
     "test:needs": "node --import tsx --test tests/file-needs.test.mjs",
     "test:latex": "node --test tests/latex.test.mjs",

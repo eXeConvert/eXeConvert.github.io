@@ -22,10 +22,14 @@ Categorías usadas: **Añadido**, **Cambiado**, **Corregido**, **Eliminado**.
   `.html`, `.md`), archivos de `\input`, imágenes en un formato no admitido,
   gráficos y SmartArt de Word, documentos sin estilos de título o con contraseña
   (ADR 0014).
+- Las imágenes de un `.md` se incluyen: en la web, abriendo un `.zip` con el
+  documento y sus imágenes; en la terminal, también desde la carpeta del `.md`.
+- El `.md` se puede guardar en un `.zip` con sus imágenes. En la terminal, con
+  una salida `.zip`: `execonvert tema.elpx tema.zip`.
 - Ayuda «Qué necesita cada formato» en la web.
 - Los archivos `.doc`, `.rtf`, `.tar.gz` o `.rar` se rechazan diciendo cómo
   convertirlos en uno que sí se lee.
-- Aviso de las imágenes que faltan también al importar `.html`, en la web y en
+- Aviso de las imágenes que faltan también al importar `.html` y `.md`, en la web y en
   la terminal.
 - Imagen para redes, que sale también al compartir el enlace de la web.
 

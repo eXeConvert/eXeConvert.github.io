@@ -498,7 +498,7 @@ details.field[open]::details-content {
   color: var(--ink);
 }
 
-.checkbox-row input[type='checkbox'] {
+.checkbox-row input {
   width: auto;
   margin: 0;
 }

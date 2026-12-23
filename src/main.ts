@@ -13,7 +13,7 @@ import {
   type ElpxPageInfo,
 } from './converter';
 import { convertDocxToElpx, type DocxImportProgress, type Heading1Mode, type HeadingMode, type InventedTitles } from './docx-import';
-import { convertElpxToMarkdown } from './elpx-markdown';
+import { convertElpxToMarkdown, type MarkdownImages } from './elpx-markdown';
 import { convertHtmlToElpxProject, countSitePages } from './html-import';
 import { inspectFileNeeds, type FileNeeds, type InspectedKind } from './file-needs';
 import { FORMAT_HELP, type HelpTopic } from './format-help';
@@ -77,6 +77,8 @@ interface PreparedConversion {
   blockCount?: number;
   previewType: 'html' | 'markdown' | 'pdf';
   previewContent: string;
+  /** Images a zipped Markdown document names, as data: URLs by path. */
+  previewImages?: ReadonlyMap<string, string>;
   previewPages?: Record<string, string>;
   previewStartPath?: string;
   intermediateElpx?: IntermediateElpxSave;
@@ -288,11 +290,15 @@ app.innerHTML = `
 
         <div id="markdown-images-field" class="field" hidden>
           <span>${t('mdImages.title')}</span>
+          ${(['none', 'zip', 'embedded'] as const)
+            .map(
+              mode => `
           <label class="checkbox-row">
-            <input id="markdown-images" type="checkbox" />
-            <span>${t('mdImages.include')}</span>
-          </label>
-          <p class="field-help">${t('mdImages.help')}</p>
+            <input type="radio" name="markdown-images" value="${mode}" ${mode === 'none' ? 'checked' : ''} />
+            <span>${t(`mdImages.${mode}`)}</span>
+          </label>`,
+            )
+            .join('')}
         </div>
 
         <div class="actions">
@@ -428,7 +434,6 @@ const pagesNoneButton = document.querySelector<HTMLButtonElement>('#pages-none')
 const outputRadioElements = document.querySelectorAll<HTMLInputElement>('input[name="output-kind"]');
 const structureField = document.querySelector<HTMLDetailsElement>('#structure-field')!;
 const markdownImagesField = document.querySelector<HTMLDivElement>('#markdown-images-field')!;
-const markdownImages = document.querySelector<HTMLInputElement>('#markdown-images')!;
 const legacySaveField = document.querySelector<HTMLDivElement>('#legacy-save-field')!;
 const previewField = document.querySelector<HTMLDivElement>('#preview-field')!;
 const previewMarkdownModeField = document.querySelector<HTMLDivElement>('#preview-markdown-mode-field')!;
@@ -621,7 +626,7 @@ heading4Mode.addEventListener('change', () => {
   invalidatePreparedConversion();
 });
 
-markdownImages.addEventListener('change', () => {
+markdownImagesField.addEventListener('change', () => {
   invalidatePreparedConversion();
 });
 
@@ -767,7 +772,7 @@ form.addEventListener('submit', async event => {
       return;
     }
 
-    const saveTarget = await prepareSaveTargetForKind(selectedFile.name, preparedConversion.kind);
+    const saveTarget = await prepareSaveTargetForKind(selectedFile.name, preparedConversion.kind, preparedConversion.filename.endsWith('.zip'));
     const savedWithDialog = await saveBlobToTarget(preparedConversion.blob!, preparedConversion.filename, saveTarget);
 
     if (preparedConversion.kind === 'elpx') {
@@ -944,7 +949,7 @@ function showFileNeeds(): void {
   if (!fileNeeds || !selectedFile || !selectedKind) {
     return;
   }
-  const { images, documents, unsupportedImages, charts, noHeadings, encrypted } = fileNeeds;
+  const { images, documents, onlyDocument, unsupportedImages, charts, noHeadings, encrypted } = fileNeeds;
   const word = selectedKind === 'odt' ? 'Odt' : 'Docx';
   const isWord = selectedKind === 'docx' || selectedKind === 'odt';
   const ext = `.${selectedFile.name.split('.').pop()?.toLowerCase()}`;
@@ -954,16 +959,13 @@ function showFileNeeds(): void {
     notices.push(noticeHtml('', escapeHtml(t('error.docxEncrypted'))));
   }
   if (images.length > 0 || documents.length > 0) {
-    const zipHelp = selectedKind === 'lyx' || selectedKind === 'latex' || selectedKind === 'html' ? selectedKind : null;
     const why = [
       images.length > 0 ? t('needs.imagesWhy', { ext, list: shortList(images) }) : '',
       documents.length > 0 ? t('needs.documentsWhy', { list: shortList(documents) }) : '',
     ].filter(Boolean);
-    const how = zipHelp
-      ? `<p>${t('needs.imagesHow')}</p>
-        <ol><li>${t(`needs.zip.${zipHelp}`)}</li><li>${t('needs.zip.open', { ext })}</li></ol>
-        <button type="button" data-open-zip>${t('needs.openZip')}</button>`
-      : `<p>${t('needs.markdown')}</p>`;
+    const how = `<p>${t('needs.imagesHow')}</p>
+      <ol><li>${t(`needs.zip.${selectedKind}`)}</li><li>${t('needs.zip.open', { ext })}</li></ol>
+      <button type="button" data-open-zip>${t('needs.openZip')}</button>`;
     const title =
       images.length === 0
         ? t('needs.documents')
@@ -971,6 +973,11 @@ function showFileNeeds(): void {
           ? t('needs.imagesOne')
           : t('needs.imagesMany', { count: images.length });
     notices.push(noticeHtml(title, `${why.map(line => `<p>${line}</p>`).join('')}${how}`));
+  }
+  if (onlyDocument) {
+    const { main, others } = onlyDocument;
+    const body = t('needs.onlyDocument', { main: shortList([main]), list: shortList(others) });
+    notices.push(noticeHtml(t('needs.onlyDocumentTitle'), `<p>${body}</p>`));
   }
   if (unsupportedImages.length > 0) {
     const key = isWord ? `needs.unsupported${word}` : 'needs.unsupported';
@@ -1345,7 +1352,7 @@ async function prepareSaveTarget(options: {
   inputFilename: string;
   description: string;
   mime: string;
-  extension: '.docx' | '.elpx' | '.md' | '.odt' | '.pdf';
+  extension: '.docx' | '.elpx' | '.md' | '.odt' | '.pdf' | '.zip';
 }): Promise<PendingSaveTarget | null> {
   const filePickerWindow = window as FilePickerWindow;
 
@@ -1401,7 +1408,7 @@ function downloadBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-function toOutputFilename(inputFilename: string, extension: '.docx' | '.elpx' | '.md' | '.odt' | '.pdf'): string {
+function toOutputFilename(inputFilename: string, extension: '.docx' | '.elpx' | '.md' | '.odt' | '.pdf' | '.zip'): string {
   const stem = inputFilename.replace(/\.[^.]+$/, '') || 'document';
   return `${stem}${extension}`;
 }
@@ -1434,7 +1441,7 @@ function getSaveButtonLabel(): string {
       return t('button.saveElpx');
     }
     if (preparedConversion.kind === 'markdown') {
-      return t('button.saveMd');
+      return t(preparedConversion.filename.endsWith('.zip') ? 'button.saveZip' : 'button.saveMd');
     }
     if (preparedConversion.kind === 'pdf') {
       return t('button.savePdf');
@@ -1447,7 +1454,7 @@ function getSaveButtonLabel(): string {
     return t('button.saveElpx');
   }
   if (outputKind === 'markdown') {
-    return t('button.saveMd');
+    return t(getMarkdownImages() === 'zip' ? 'button.saveZip' : 'button.saveMd');
   }
   if (outputKind === 'pdf') {
     return t('button.savePdf');
@@ -1620,12 +1627,16 @@ function escapeAttribute(value: string): string {
   return escapeHtml(value);
 }
 
+function getMarkdownImages(): MarkdownImages {
+  return (markdownImagesField.querySelector<HTMLInputElement>('input:checked')?.value ?? 'none') as MarkdownImages;
+}
+
 function computeConversionSignature(): string {
   const filePart = selectedFile ? `${selectedFile.name}:${selectedFile.size}:${selectedFile.lastModified}` : 'none';
   const kindPart = selectedKind || 'none';
   const outputPart = getSelectedOutputKind();
   const headingsPart = `${heading1Mode.value}|${heading2Mode.value}|${heading3Mode.value}|${heading4Mode.value}`;
-  const markdownPart = markdownImages.checked ? 'img:1' : 'img:0';
+  const markdownPart = `img:${getMarkdownImages()}`;
   const selectedPages = getSelectedElpxPageIds();
   const pagesPart =
     !selectedPages || selectedPages.length === availableElpxPages.length
@@ -1735,6 +1746,7 @@ async function prepareCurrentConversion(file: File, kind: InputKind): Promise<Pr
       importResult = await convertPdfResultToElpx(pdfResult, file.name, getHeadingOptions(), onImportProgress);
     } else {
       importResult = await convertMarkdownToElpx(file, getHeadingOptions(), onImportProgress);
+      reportMissing(importResult.missingImages);
     }
 
     const outputKind = getSelectedOutputKind();
@@ -1837,7 +1849,7 @@ async function exportElpxFile(
   if (outputKind === 'markdown') {
     const result = await convertElpxToMarkdown(
       elpxFile,
-      { includeImages: markdownImages.checked, ...options },
+      { images: getMarkdownImages(), ...options },
       progress => {
         updateProgress(progress);
         setStatus(toLocalizedProgressMessage(progress));
@@ -1851,7 +1863,8 @@ async function exportElpxFile(
       filename: result.filename,
       pageCount: result.pageCount,
       previewType: 'markdown',
-      previewContent: await result.blob.text(),
+      previewContent: result.markdown,
+      previewImages: result.images,
     };
   }
 
@@ -1953,7 +1966,7 @@ function renderPreview(conversion: PreparedConversion): void {
       previewMarkdown.hidden = true;
       previewMarkdown.textContent = '';
       previewFrame.hidden = false;
-      previewFrame.srcdoc = buildMarkdownPreviewDocument(conversion.previewContent, conversion.filename, 'formatted');
+      previewFrame.srcdoc = buildMarkdownPreviewDocument(markdownWithImages(conversion), conversion.filename, 'formatted');
       previewFrame.removeAttribute('src');
     }
     return;
@@ -1997,7 +2010,8 @@ function openPreviewInWindow(conversion: PreparedConversion): void {
     }
 
     if (conversion.previewType === 'markdown') {
-      return buildMarkdownPreviewDocument(conversion.previewContent, conversion.filename, markdownPreviewMode);
+      const markdown = markdownPreviewMode === 'formatted' ? markdownWithImages(conversion) : conversion.previewContent;
+      return buildMarkdownPreviewDocument(markdown, conversion.filename, markdownPreviewMode);
     }
 
     if (conversion.previewPages) {
@@ -2191,6 +2205,14 @@ function syncMarkdownPreviewModeButtons(): void {
   previewMarkdownSourceButton.dataset.state = markdownPreviewMode === 'source' ? 'active' : 'idle';
 }
 
+function markdownWithImages(conversion: PreparedConversion): string {
+  let markdown = conversion.previewContent;
+  for (const [path, dataUrl] of conversion.previewImages ?? []) {
+    markdown = markdown.replaceAll(`](${path})`, () => `](${dataUrl})`);
+  }
+  return markdown;
+}
+
 function buildMarkdownPreviewDocument(markdown: string, title: string, mode: MarkdownPreviewMode): string {
   if (mode === 'source') {
   return `<!doctype html>
@@ -2342,13 +2364,22 @@ function sanitizeMarkdownPreviewHtml(html: string): string {
   return document.body.innerHTML;
 }
 
-async function prepareSaveTargetForKind(inputFilename: string, kind: ConversionKind): Promise<PendingSaveTarget | null> {
+async function prepareSaveTargetForKind(inputFilename: string, kind: ConversionKind, zipped = false): Promise<PendingSaveTarget | null> {
   if (kind === 'elpx') {
     return prepareSaveTarget({
       inputFilename,
       description: t('save.type.elpx'),
       mime: 'application/zip',
       extension: '.elpx',
+    });
+  }
+
+  if (kind === 'markdown' && zipped) {
+    return prepareSaveTarget({
+      inputFilename,
+      description: t('save.type.zip'),
+      mime: 'application/zip',
+      extension: '.zip',
     });
   }
 

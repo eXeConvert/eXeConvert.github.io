@@ -50,8 +50,8 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 | `docx-import.ts` | Import `.docx` → `.elpx`. |
 | `odt-import.ts`, `odt-export.ts` | `.odt` in and out (ADR 0013). |
 | `starmath.ts`, `mathml-latex.ts` | Formulas of an `.odt`: MathML → StarMath (what LibreOffice reads) and MathML → LaTeX. |
-| `elpx-markdown.ts` | Export `.elpx` → `.md`. |
-| `markdown-import.ts` | Import `.md`/`.txt` → `.elpx`. |
+| `elpx-markdown.ts` | Export `.elpx` → `.md`, without images, with them embedded, or in a `.zip` with them in `img/`. |
+| `markdown-import.ts` | Import `.md`/`.txt`/`.zip` (one Markdown document + images) → `.elpx`. |
 | `html-import.ts` | Import `.html`/`.htm`/`.zip` (web page + images, or a whole site such as a Google Takeout export, ADR 0003) → `.elpx`. |
 | `latex-import.ts` | Import `.tex`/`.zip` (LaTeX project) → `.elpx` via the unified-latex AST; formulas are copied verbatim from the source. Lazy-loaded in the web app. |
 | `lyx-import.ts` | Turns a `.lyx` document into the LaTeX that `latex-import.ts` reads (ADR 0010). |
@@ -67,8 +67,8 @@ The project exposes a **shared conversion core** (`src/`) through two separate f
 
 ```
 in:  .elp .elpx .docx .odt .md .html .tex .lyx .pdf .zip
-out: .elpx .docx .odt .md .pdf   (any in → any out but its own format, always through an .elpx, ADR 0012)
-.zip  → by contents: content.xml = .elpx, contentv3.xml = .elp, any .tex = LaTeX project, any .lyx = LyX project, else .html page
+out: .elpx .docx .odt .md .pdf .zip (= .md + images)   (any in → any out but its own format, always through an .elpx, ADR 0012)
+.zip  → by contents: content.xml = .elpx, contentv3.xml = .elp, any .tex = LaTeX project, any .lyx = LyX project, any .html = web page, else .md document
 ```
 
 ### Conversion decisions

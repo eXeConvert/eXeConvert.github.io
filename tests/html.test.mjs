@@ -143,10 +143,10 @@ test('a .zip is told apart by what it holds', async () => {
     assert.deepEqual(web.pages.map(page => page.title), ['Portada']);
     assert.deepEqual(imageFiles(web), [PNG]);
 
-    await call(['web.elpx', 'proyecto.zip'], dir).then(
-      () => assert.fail('a .zip is not an output format'),
-      failure => assert.match(failure.stderr, /\.zip/),
-    );
+    // As an output, a .zip is a Markdown document with its images.
+    await call(['web.elpx', 'markdown.zip'], dir);
+    const exported = unzipSync(new Uint8Array(await readFile(join(dir, 'markdown.zip'))));
+    assert.deepEqual(Object.keys(exported).sort(), ['img/imagen-1.png', 'web.md']);
     await writeFile(join(dir, 'proyecto.zip'), await readFile(join(dir, 'web.elpx')));
     const { stdout } = await call(['proyecto.zip', 'proyecto.md', '--json'], dir);
     assert.equal(JSON.parse(stdout).inputFormat, 'elpx');

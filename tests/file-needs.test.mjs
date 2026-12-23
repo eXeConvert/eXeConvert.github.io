@@ -60,3 +60,10 @@ test('LibreOffice: a picture with a format that can be shown is not reported', a
   const needs = await inspectFileNeeds(odt, 'odt');
   assert.deepEqual([needs.unsupportedImages, needs.charts], [['b.emf'], 1]);
 });
+
+test('a .zip with several Markdown documents says which one is converted', async () => {
+  const zip = zipSync({ 'README.md': strToU8('x'), 'tema.md': strToU8('![a](a.tiff)'), 'otros/b.md': strToU8('b') });
+  const needs = await inspectFileNeeds(zip, 'markdown', true);
+  assert.deepEqual(needs.onlyDocument, { main: 'tema.md', others: ['otros/b.md'] });
+  assert.deepEqual([needs.images, needs.unsupportedImages], [[], ['a.tiff']]);
+});

@@ -4,11 +4,11 @@ Conversor estático en navegador para transformar proyectos de eXeLearning y con
 
 ## Qué hace ahora
 
-- Lee directamente en el navegador archivos `.elp`, `.elpx`, `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, o proyecto LaTeX o LyX con sus imágenes).
+- Lee directamente en el navegador archivos `.elp`, `.elpx`, `.docx`, `.odt`, `.md`, `.html`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, documento Markdown, o proyecto LaTeX o LyX, con sus imágenes).
 - Convierte proyectos legacy `.elp` a `.elpx` usando el pipeline de importación/exportación de eXeLearning.
 - Analiza `content.xml` de proyectos `.elpx` modernos y permite seleccionar páginas antes de exportar.
 - Reconstruye una versión HTML estable del contenido para previsualización y exportación.
-- Exporta `.elpx` a `.docx`, `.odt`, `.md` o `.pdf`.
+- Exporta `.elpx` a `.docx`, `.odt`, `.md` o `.pdf`. El `.md` puede ir sin imágenes, con ellas dentro o en un `.zip` con el `.md` y las imágenes en `img/`.
 - Convierte directamente cualquier formato de entrada a cualquiera de esos cuatro, sin guardar antes el `.elpx` ([ADR 0012](adr/0012-de-cualquier-formato-a-cualquier-otro.md)).
 - En los `.odt`, las fórmulas son fórmulas de LibreOffice, que se pueden editar, tanto al exportar como al importar ([ADR 0013](adr/0013-odt-con-las-formulas-en-starmath.md)).
 - En CLI y paquetes nativos, la exportación `.pdf` usa Puppeteer con navegador embebido y MathJax en SVG para mantener fórmulas vectoriales.
@@ -17,7 +17,9 @@ Conversor estático en navegador para transformar proyectos de eXeLearning y con
 - Al importar HTML, desenvuelve los contenedores de la página (`div`, `section`, `main`…), descarta menús y scripts, y recoge las imágenes locales: las que están junto al `.html` en la CLI, o las que van dentro del `.zip`. La página que reúne el contenido anterior al primer encabezado toma el título de la página web. Los enlaces que no llevan a una dirección completa (otras páginas del sitio, anclas) se quitan y queda su texto. Recupera en LaTeX las fórmulas ya mostradas con MathJax 2 o 3, KaTeX o MathML.
 - Al importar LaTeX, las fórmulas pasan tal cual, porque eXeLearning las muestra con MathJax: `$...$`, `\[...\]` y los entornos `equation`, `align`, `gather`… se conservan editables. Se convierten secciones y capítulos en páginas e iDevices, listas, tablas, figuras con pie, teoremas declarados con `\newtheorem`, notas al pie, referencias cruzadas con su numeración, enlaces, código literal, acentos al estilo `\'a` y diapositivas de Beamer. Las macros propias (`\newcommand`, `\def`, `\DeclareMathOperator`) se expanden, y se leen los archivos de `\input`/`\include` y las imágenes de `\includegraphics`: desde la carpeta del `.tex` en la CLI, o desde un `.zip` con el proyecto completo (como el que descarga Overleaf). Lo que no tiene conversión conserva su texto y se avisa. Los recuadros pasan a bloque destacado de eXeLearning ([ADR 0009](adr/0009-recuadros-de-latex-como-bloque-destacado.md)).
 - Al importar LyX se lee el propio `.lyx`, sin tener LyX instalado ni exportar antes, con el mismo resultado que un `.tex` ([ADR 0010](adr/0010-leer-lyx-pasandolo-a-latex.md)): fórmulas, listas, tablas, figuras, teoremas con su nombre, recuadros, notas al pie y referencias cruzadas. Las notas de LyX y las ramas desactivadas no se importan. Las imágenes y los documentos hijos se leen desde la carpeta del `.lyx` en la CLI, o desde un `.zip` con el `.lyx` y sus carpetas, como el que hace LyX en Windows con Archivo → Exportar → Archivo LyX (zip). En Linux y en Mac esa opción crea un `.tar.gz`, que hay que descomprimir y volver a comprimir en `.zip`.
-- Un `.zip` se identifica por su contenido: proyecto `.elpx`, proyecto `.elp`, proyecto LaTeX o LyX, o página web.
+- Al importar Markdown, incluye las imágenes locales: las que están junto al `.md` en la CLI, o las que van dentro del `.zip`. De un `.zip` con varios `.md` se convierte uno, y se avisa de los demás.
+- La web mira el archivo al abrirlo y avisa de lo que le falta antes de convertirlo ([ADR 0014](adr/0014-avisar-al-abrir-de-lo-que-le-falta-al-archivo.md)).
+- Un `.zip` se identifica por su contenido: proyecto `.elpx`, proyecto `.elp`, proyecto LaTeX o LyX, página web o documento Markdown.
 - Un `.zip` con varias páginas enlazadas entre sí, como el que exporta Google Takeout de un Google Sites, se importa como un sitio entero: una página de eXeLearning por cada una, con el orden y la jerarquía del menú y los enlaces entre ellas ([ADR 0003](adr/0003-importar-un-sitio-entero.md)).
 - En todas las importaciones, las imágenes pasan a ser archivos de `content/resources`, como los guarda eXeLearning, y las JPEG, PNG y WebP de más de 1920 px de lado se reducen a esa medida ([ADR 0002](adr/0002-imagenes-importadas-como-recursos.md)).
 
@@ -88,6 +90,7 @@ npm run cli -- pagina.html pagina.elpx --h1 resource-title --h2 subpage
 npm run cli -- apuntes.tex apuntes.elpx
 npm run cli -- apuntes.lyx apuntes.elpx
 npm run cli -- apuntes.lyx apuntes.pdf
+npm run cli -- apuntes.docx apuntes.zip   # .md con sus imágenes
 npm run cli -- examen.odt examen.elpx
 npm run cli -- proyecto-overleaf.zip apuntes.elpx
 npm run cli -- informe.pdf informe.elpx --pages 1-10 --ocr
@@ -110,8 +113,8 @@ Valores admitidos para la estructura de importación:
 
 Estado actual de la CLI:
 
-- entradas: `.elp`, `.elpx`, `.docx`, `.odt`, `.md`/`.txt`, `.html`/`.htm`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, proyecto LaTeX o LyX, o proyecto de eXeLearning)
-- salidas: `.elpx`, `.docx`, `.odt`, `.md` y `.pdf`
+- entradas: `.elp`, `.elpx`, `.docx`, `.odt`, `.md`/`.txt`, `.html`/`.htm`, `.tex`, `.lyx`, `.pdf` y `.zip` (página web, documento Markdown, proyecto LaTeX o LyX, o proyecto de eXeLearning)
+- salidas: `.elpx`, `.docx`, `.odt`, `.md`, `.pdf` y `.zip` (el `.md` con sus imágenes)
 - cualquier entrada se convierte a cualquier salida, salvo a su mismo formato
 
 ## Actualizaciones de la CLI

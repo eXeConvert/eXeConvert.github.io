@@ -1,11 +1,15 @@
+import { strToU8, zipSync } from 'fflate';
 import TurndownService from 'turndown';
 // @ts-expect-error turndown-plugin-gfm does not ship TypeScript declarations.
 import { gfm } from 'turndown-plugin-gfm';
 import { convertElpxToHtml, type ConvertProgress } from './converter.js';
 import type { InventedTitles } from './docx-import.js';
 
+/** Left out, written inside the .md itself, or in a .zip with the .md and its images. */
+export type MarkdownImages = 'none' | 'embedded' | 'zip';
+
 export interface MarkdownExportOptions {
-  includeImages: boolean;
+  images: MarkdownImages;
   selectedPageIds?: string[];
   invented?: InventedTitles;
 }
@@ -14,6 +18,9 @@ export interface MarkdownExportResult {
   blob: Blob;
   filename: string;
   pageCount: number;
+  markdown: string;
+  /** The images of a .zip, as data: URLs by their path in it. */
+  images: ReadonlyMap<string, string>;
 }
 
 export async function convertElpxToMarkdown(
@@ -33,13 +40,47 @@ export async function convertElpxToMarkdown(
   );
 
   onProgress?.({ phase: 'render', message: 'Convirtiendo HTML a Markdown...', messageKey: 'progress.htmlToMarkdown' });
-  const markdown = normalizeGeneratedMarkdown(convertHtmlDocumentToMarkdown(htmlResult.html, options));
+  const images = new Map<string, string>();
+  const markdown = normalizeGeneratedMarkdown(convertHtmlDocumentToMarkdown(htmlResult.html, options.images, images));
+  const filename = toMarkdownFilename(file.name);
+  const zipped = options.images === 'zip';
 
   return {
-    blob: new Blob([markdown], { type: 'text/markdown;charset=utf-8' }),
-    filename: toMarkdownFilename(file.name),
+    blob: zipped ? zipWithImages(markdown, filename, images) : new Blob([markdown], { type: 'text/markdown;charset=utf-8' }),
+    filename: zipped ? filename.replace(/\.md$/, '.zip') : filename,
     pageCount: htmlResult.pageCount,
+    markdown,
+    images,
   };
+}
+
+function zipWithImages(markdown: string, filename: string, images: ReadonlyMap<string, string>): Blob {
+  const entries: Record<string, Uint8Array> = { [filename]: strToU8(markdown) };
+  for (const [path, dataUrl] of images) {
+    entries[path] = dataUrlBytes(dataUrl);
+  }
+  return new Blob([zipSync(entries) as Uint8Array<ArrayBuffer>], { type: 'application/zip' });
+}
+
+function dataUrlBytes(dataUrl: string): Uint8Array {
+  const comma = dataUrl.indexOf(',');
+  const content = dataUrl.slice(comma + 1);
+  if (!/;base64$/i.test(dataUrl.slice(0, comma))) {
+    return strToU8(decodeURIComponent(content));
+  }
+  return Uint8Array.from(atob(content.replace(/\s+/g, '')), char => char.charCodeAt(0));
+}
+
+/** The path in the .zip for an image of the project, the same one each time it appears. */
+function imagePath(dataUrl: string, images: Map<string, string>): string {
+  for (const [path, known] of images) {
+    if (known === dataUrl) return path;
+  }
+  const subtype = /^data:image\/([a-z0-9]+)/i.exec(dataUrl)?.[1].toLowerCase() ?? 'png';
+  const extension = subtype === 'jpeg' ? 'jpg' : subtype === 'x' ? 'ico' : subtype;
+  const path = `img/imagen-${images.size + 1}.${extension}`;
+  images.set(path, dataUrl);
+  return path;
 }
 
 function normalizeGeneratedMarkdown(markdown: string): string {
@@ -49,14 +90,14 @@ function normalizeGeneratedMarkdown(markdown: string): string {
     .replace(/\n{3,}/g, '\n\n');
 }
 
-function convertHtmlDocumentToMarkdown(html: string, options: MarkdownExportOptions): string {
+function convertHtmlDocumentToMarkdown(html: string, mode: MarkdownImages, images: Map<string, string>): string {
   const document = new DOMParser().parseFromString(html, 'text/html');
   const root = document.body;
   const title = Array.from(root.children).find(child => child.tagName === 'H1')?.textContent?.trim() || '';
   const subtitle = root.querySelector('.project-subtitle')?.textContent?.trim() || '';
   const sections = Array.from(root.querySelectorAll('section.page'));
 
-  const turndown = createTurndownService(options);
+  const turndown = createTurndownService(mode, images);
 
   const parts: string[] = [];
   if (title) {
@@ -67,13 +108,13 @@ function convertHtmlDocumentToMarkdown(html: string, options: MarkdownExportOpti
   }
 
   if (sections.length === 0) {
-    const markdown = turndownFragment(root, turndown, options).trim();
+    const markdown = turndownFragment(root, turndown, mode, images).trim();
     if (markdown) {
       parts.push(markdown);
     }
   } else {
     for (const section of sections) {
-      const sectionMarkdown = turndownFragment(section as HTMLElement, turndown, options).trim();
+      const sectionMarkdown = turndownFragment(section as HTMLElement, turndown, mode, images).trim();
       if (sectionMarkdown) {
         parts.push(sectionMarkdown);
       }
@@ -83,7 +124,7 @@ function convertHtmlDocumentToMarkdown(html: string, options: MarkdownExportOpti
   return parts.filter(Boolean).join('\n\n').trimEnd() + '\n';
 }
 
-function createTurndownService(options: MarkdownExportOptions): TurndownService {
+function createTurndownService(mode: MarkdownImages, images: Map<string, string>): TurndownService {
   const turndown = new TurndownService({
     headingStyle: 'atx',
     codeBlockStyle: 'fenced',
@@ -99,8 +140,11 @@ function createTurndownService(options: MarkdownExportOptions): TurndownService 
       const element = node as HTMLImageElement;
       const alt = element.getAttribute('alt') || 'Imagen';
       const src = element.getAttribute('src') || '';
-      if (!options.includeImages) {
+      if (mode === 'none') {
         return alt ? `_${alt}_` : '';
+      }
+      if (mode === 'zip' && /^data:image\//i.test(src)) {
+        return `![${alt}](${imagePath(src, images)})`;
       }
       return src ? `![${alt}](${src})` : alt;
     },
@@ -114,9 +158,9 @@ function createTurndownService(options: MarkdownExportOptions): TurndownService 
   return turndown;
 }
 
-function turndownFragment(root: HTMLElement, turndown: TurndownService, options: MarkdownExportOptions): string {
+function turndownFragment(root: HTMLElement, turndown: TurndownService, mode: MarkdownImages, images: Map<string, string>): string {
   const clone = root.cloneNode(true) as HTMLElement;
-  const tableTokens = replaceTablesWithMarkdownTokens(clone, options);
+  const tableTokens = replaceTablesWithMarkdownTokens(clone, mode, images);
   let markdown = turndown.turndown(clone.innerHTML);
   for (const [token, tableMarkdown] of tableTokens) {
     markdown = markdown.replace(token, () => `\n\n${tableMarkdown}\n\n`);
@@ -129,8 +173,8 @@ function toMarkdownFilename(inputName: string): string {
   return `${stem}.md`;
 }
 
-function replaceTablesWithMarkdownTokens(root: HTMLElement, options: MarkdownExportOptions): Map<string, string> {
-  const cellTurndown = createTurndownService(options);
+function replaceTablesWithMarkdownTokens(root: HTMLElement, mode: MarkdownImages, images: Map<string, string>): Map<string, string> {
+  const cellTurndown = createTurndownService(mode, images);
   const tokens = new Map<string, string>();
   const tables = Array.from(root.querySelectorAll('table')).reverse();
 

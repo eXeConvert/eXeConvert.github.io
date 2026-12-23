@@ -11,7 +11,8 @@ lo decía en una línea gris, la misma para un documento con imágenes que para
 uno sin ellas, y al final de la conversión.
 
 Probado cada formato, había más casos, y varios no avisaban de nada: un `.html`
-perdía sus imágenes, un `.md` las dejaba rotas, y en un `.docx` los gráficos
+perdía sus imágenes, un `.md` las dejaba rotas (desde ahora se incluyen, con un
+`.zip` como los demás), y en un `.docx` los gráficos
 desaparecían y los dibujos `.emf` no se veían.
 
 ## Decisión

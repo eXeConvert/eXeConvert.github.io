@@ -1,5 +1,5 @@
 import { strFromU8, unzipSync } from 'fflate';
-import { IMAGE_EXTENSIONS } from './import-files';
+import { findMarkdown, IMAGE_EXTENSIONS, unzipDocumentEntries } from './import-files';
 
 /** What a file lacks to be converted whole, found out before converting it (ADR 0014). */
 export interface FileNeeds {
@@ -7,6 +7,8 @@ export interface FileNeeds {
   images: string[];
   /** Other documents it is made of (\input, child documents). */
   documents: string[];
+  /** Of a .zip with several Markdown documents, the one converted and the ones left out. */
+  onlyDocument: { main: string; others: string[] } | null;
   /** Images in a format a browser cannot show. */
   unsupportedImages: string[];
   /** Drawings of the word processor that are not images and would be lost. */
@@ -21,7 +23,7 @@ export type InspectedKind = 'docx' | 'odt' | 'markdown' | 'html' | 'latex' | 'ly
 const LONG_TEXT = 1500;
 
 const nothing = (): FileNeeds => ({
-  images: [], documents: [], unsupportedImages: [], charts: 0, noHeadings: false, encrypted: false,
+  images: [], documents: [], onlyDocument: null, unsupportedImages: [], charts: 0, noHeadings: false, encrypted: false,
 });
 
 /** `zipped`: the document came in a .zip, so its images may well be there. */
@@ -33,7 +35,7 @@ export async function inspectFileNeeds(data: Uint8Array, kind: InspectedKind, zi
     case 'html':
       return zipped ? nothing() : sortImages(htmlImages(decode(data)));
     case 'markdown':
-      return sortImages(markdownImages(decode(data)));
+      return zipped ? inspectMarkdownZip(data) : sortImages(markdownImages(decode(data)));
     case 'docx':
       return inspectDocx(data);
     case 'odt':
@@ -71,6 +73,16 @@ async function inspectLatexZip(data: Uint8Array): Promise<FileNeeds> {
     }
   }
   return { ...nothing(), unsupportedImages: [...unsupported] };
+}
+
+function inspectMarkdownZip(data: Uint8Array): FileNeeds {
+  const entries = unzipDocumentEntries(data);
+  const found = findMarkdown(Object.keys(entries));
+  if (!found) {
+    return nothing();
+  }
+  const { unsupportedImages } = sortImages(markdownImages(decode(entries[found.main])));
+  return { ...nothing(), unsupportedImages, onlyDocument: found.others.length > 0 ? found : null };
 }
 
 function htmlImages(source: string): string[] {
