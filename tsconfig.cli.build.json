@@ -11,5 +11,5 @@
     "moduleResolution": "NodeNext"
   },
   "include": ["cli/**/*.ts", "src/**/*.ts"],
-  "exclude": ["src/main.ts", "src/pdf-import.ts", "src/file-needs.ts", "src/format-help.ts", "app/**/*.ts", "vite.config.ts"]
+  "exclude": ["src/index.ts", "src/main.ts", "src/pdf-import.ts", "src/file-needs.ts", "src/format-help.ts", "app/**/*.ts", "vite.config.ts"]
 }
